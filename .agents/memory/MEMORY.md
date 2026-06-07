@@ -1,0 +1,2 @@
+- [Robos do Lucca pre-existing TS errors](robos-lucca-ts-errors.md) — headY + string|number errors exist before any of our changes; game runs fine.
+- [Robos do Lucca visual redesign](robos-lucca-redesign.md) — Etapa 3 phase A+B+C complete; character images via @assets alias, new screens added.

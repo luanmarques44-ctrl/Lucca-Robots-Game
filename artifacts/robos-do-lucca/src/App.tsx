@@ -1,5 +1,9 @@
 import { useState, useRef, useEffect } from "react";
 import * as THREE from "three";
+import { CHARACTER_DATA, MENU_CHAR_ORDER } from './data/characters';
+import BossScreen from './components/BossScreen';
+import CityMapScreen from './components/CityMapScreen';
+import PowersScreen from './components/PowersScreen';
 
 const CLASSES = {
   espinhoso:   {name:"Espinhoso",       raro:true,  color:0x228833,glow:"#44ff88",role:"Defensor",   power:"Barreira Espinhosa",  s1:"⚡",s2:"💥"},
@@ -539,26 +543,47 @@ function Controls({inputRef,hud,clsId}: {inputRef: React.MutableRefObject<any>, 
 }
 
 function HUD({hud,clsId,onInv,onBoss}: {hud: any, clsId: ClassId, onInv: ()=>void, onBoss: ()=>void}){
-  if(!hud)return null;const c=CLASSES[clsId];
+  if(!hud)return null;
+  const ch=CHARACTER_DATA[clsId];
   const BOSS_NAMES=["Dragão Mecânico","Rei dos Raios","Titã de Ferro","Devorador do Tempo","Boss Final"];
-  const seg=(cur: number,max: number,col: string,w: number,n=12)=>{const p=Math.max(0,Math.min(1,cur/max)),a=Math.ceil(p*n);return(<div style={{display:'flex',gap:1.5,width:w,height:12}}>{Array.from({length:n},(_,i)=><div key={i} style={{flex:1,height:'100%',background:i<a?col:'#111',borderRadius:2,boxShadow:i<a?`0 0 3px ${col}88`:''}}/>)}</div>);};
+  const bar=(cur: number,max: number,c1: string,c2: string,lbl: string)=>(
+    <div style={{display:'flex',alignItems:'center',gap:4,marginBottom:3}}>
+      <span style={{fontSize:9,fontWeight:900,color:c1,minWidth:20,textShadow:`0 0 5px ${c1}88`}}>{lbl}</span>
+      <div style={{flex:1,height:9,background:'#050a12',borderRadius:5,overflow:'hidden',border:'1px solid #ffffff11'}}>
+        <div style={{width:`${Math.max(0,Math.min(100,cur/max*100))}%`,height:'100%',background:`linear-gradient(90deg,${c1},${c2})`,borderRadius:5,boxShadow:`0 0 5px ${c2}66`,transition:'width 0.25s ease'}}/>
+      </div>
+      <span style={{fontSize:8,color:'#66889a',minWidth:24,textAlign:'right'}}>{Math.ceil(cur)}</span>
+    </div>
+  );
   const m=hud.mission,mPct=m?Math.min(1,m.progress/m.target):0;
   return(<>
     <div style={{position:'absolute',top:46,left:8,zIndex:4,fontFamily:"'Segoe UI',sans-serif"}}>
-      <div style={{display:'flex',alignItems:'center',gap:6,marginBottom:3}}>
-        <div style={{width:34,height:34,borderRadius:9,background:`linear-gradient(135deg,${c.glow},#222)`,border:'2px solid '+c.glow,color:'#fff',fontWeight:900,fontSize:15,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>{hud.level}</div>
-        <div>
-          <div style={{display:'flex',alignItems:'center',gap:3,marginBottom:2}}><span style={{fontSize:10,color:'#ff9999',fontWeight:700,width:18}}>HP</span>{seg(hud.hp,hud.maxHp,'#44ff44',130)}</div>
-          <div style={{display:'flex',alignItems:'center',gap:3}}><span style={{fontSize:10,color:'#88aaff',fontWeight:700,width:18}}>MP</span>{seg(hud.mp,hud.maxMp,'#4488ff',110)}</div>
+      <div style={{background:'linear-gradient(160deg,#080e1ee8,#0a1422e8)',backdropFilter:'blur(6px)',border:`1px solid ${ch.accentColor}33`,borderRadius:14,padding:'8px 10px 6px',boxShadow:'0 4px 20px #0009',minWidth:185}}>
+        <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:7}}>
+          <div style={{width:32,height:32,borderRadius:9,background:`linear-gradient(135deg,${ch.accentColor},#111)`,border:`2px solid ${ch.accentColor}`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:14,fontWeight:900,color:'#fff',flexShrink:0,boxShadow:`0 0 10px ${ch.accentColor}66`}}>{hud.level}</div>
+          <div style={{flex:1}}>
+            {bar(hud.hp,hud.maxHp,'#44ff77','#aaffcc','HP')}
+            {bar(hud.mp,hud.maxMp,'#4499ff','#88ccff','MP')}
+          </div>
+        </div>
+        <div style={{height:3,background:'#0a1424',borderRadius:3,overflow:'hidden',marginBottom:4}}>
+          <div style={{width:`${Math.min(100,(hud.exp/hud.expNeed)*100)}%`,height:'100%',background:'linear-gradient(90deg,#ffcc33,#ff8800)',borderRadius:3,transition:'width 0.4s ease'}}/>
+        </div>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+          <span style={{fontSize:8,color:'#ffcc3399',fontWeight:700}}>EXP {hud.exp}/{hud.expNeed}</span>
+          <span style={{fontSize:11,color:'#ffcc33',fontWeight:900}}>💰 {hud.zen}</span>
         </div>
       </div>
-      <div style={{padding:'2px 7px',background:'#000a',borderRadius:7,border:'1px solid #ffffff22',marginBottom:3,display:'flex',alignItems:'center',gap:5}}><span style={{fontSize:9,color:'#ffcc33'}}>EXP</span><div style={{width:120,height:5,background:'#111',borderRadius:3,overflow:'hidden'}}><div style={{width:`${(hud.exp/hud.expNeed)*100}%`,height:'100%',background:'linear-gradient(90deg,#ffcc33,#ff8800)',borderRadius:3}}/></div></div>
-      <div style={{padding:'2px 7px',background:'#000a',borderRadius:7,border:'1px solid #ffcc3344',fontSize:11,color:'#ffcc33',fontWeight:700}}>💰 {hud.zen}</div>
     </div>
-    {hud.zoneName&&<div style={{position:'absolute',top:46,left:'50%',transform:'translateX(-50%)',zIndex:4,padding:'3px 12px',background:'#000a',borderRadius:20,border:`1px solid ${hud.zoneColor}`,color:hud.zoneColor,fontSize:11,fontWeight:700,fontFamily:"'Segoe UI',sans-serif",whiteSpace:'nowrap'}}>📍 {hud.zoneName}</div>}
-    {m&&<div style={{position:'absolute',top:82,left:'50%',transform:'translateX(-50%)',zIndex:4,padding:'4px 12px',background:'#0009',borderRadius:10,border:'1px solid #ffffff22',maxWidth:220,textAlign:'center',fontFamily:"'Segoe UI',sans-serif"}}><div style={{fontSize:9,color:'#ffcc33',fontWeight:700,marginBottom:2}}>⚡ MISSÃO</div><div style={{fontSize:10,color:'#ddd',marginBottom:3}}>{m.text}</div><div style={{height:4,background:'#111',borderRadius:3,overflow:'hidden'}}><div style={{width:`${mPct*100}%`,height:'100%',background:'linear-gradient(90deg,#22ff88,#ffcc33)',borderRadius:3}}/></div><div style={{fontSize:9,color:'#888',marginTop:2}}>{m.progress}/{m.target}</div></div>}
-    <button onClick={onInv} style={{position:'absolute',top:182,right:8,zIndex:4,padding:'5px 10px',borderRadius:8,border:'1px solid #ffcc3377',background:'#000a',color:'#ffcc33',fontSize:11,fontWeight:700,cursor:'pointer'}}>🎒 ({hud.inventory?.length||0})</button>
-    {!hud.bossActive&&<button onClick={onBoss} style={{position:'absolute',top:214,right:8,zIndex:4,padding:'6px 10px',borderRadius:8,border:'1px solid #ff5544',background:'linear-gradient(135deg,#aa2211,#330808)',color:'#fff',fontSize:11,fontWeight:900,cursor:'pointer',boxShadow:'0 0 12px #ff442266',maxWidth:130,textAlign:'right',lineHeight:1.1}}>⚔️ CHEFÃO<br/><span style={{fontSize:8,opacity:0.85,fontWeight:400}}>{BOSS_NAMES[hud.bossIdx]||'Boss Final'}</span></button>}
+    {hud.zoneName&&<div style={{position:'absolute',top:46,left:'50%',transform:'translateX(-50%)',zIndex:4,padding:'4px 14px',background:'linear-gradient(90deg,#0009,#000a)',backdropFilter:'blur(6px)',borderRadius:20,border:`1px solid ${hud.zoneColor}55`,color:hud.zoneColor,fontSize:11,fontWeight:700,fontFamily:"'Segoe UI',sans-serif",whiteSpace:'nowrap',boxShadow:`0 0 14px ${hud.zoneColor}33`}}>📍 {hud.zoneName}</div>}
+    {m&&<div style={{position:'absolute',top:84,left:'50%',transform:'translateX(-50%)',zIndex:4,padding:'5px 13px',background:'#000ae8',backdropFilter:'blur(6px)',borderRadius:12,border:'1px solid #ffffff18',maxWidth:230,textAlign:'center',fontFamily:"'Segoe UI',sans-serif"}}>
+      <div style={{fontSize:9,color:'#ffcc33',fontWeight:900,letterSpacing:1,marginBottom:2}}>⚡ MISSÃO</div>
+      <div style={{fontSize:10,color:'#ddeeff',marginBottom:4,lineHeight:1.3}}>{m.text}</div>
+      <div style={{height:4,background:'#0a1020',borderRadius:3,overflow:'hidden',border:'1px solid #ffffff11'}}><div style={{width:`${mPct*100}%`,height:'100%',background:'linear-gradient(90deg,#22ff88,#ffcc33)',borderRadius:3}}/></div>
+      <div style={{fontSize:8,color:'#666',marginTop:2}}>{m.progress}/{m.target}</div>
+    </div>}
+    <button onClick={onInv} style={{position:'absolute',top:190,right:8,zIndex:4,padding:'6px 11px',borderRadius:10,border:'1px solid #ffcc3344',background:'linear-gradient(135deg,#1a1200e8,#2a1800e8)',backdropFilter:'blur(4px)',color:'#ffcc33',fontSize:11,fontWeight:700,cursor:'pointer',boxShadow:'0 2px 10px #0007'}}>🎒 {hud.inventory?.length||0}</button>
+    {!hud.bossActive&&<button onClick={onBoss} style={{position:'absolute',top:228,right:8,zIndex:4,padding:'7px 11px',borderRadius:10,border:'1px solid #ff5544aa',background:'linear-gradient(135deg,#8a0a00e8,#2a0505e8)',backdropFilter:'blur(4px)',color:'#fff',fontSize:11,fontWeight:900,cursor:'pointer',boxShadow:'0 0 16px #ff442244',maxWidth:135,textAlign:'right',lineHeight:1.2}}>⚔️ CHEFÃO<br/><span style={{fontSize:8,opacity:0.75,fontWeight:400}}>{BOSS_NAMES[hud.bossIdx]||'Boss Final'}</span></button>}
   </>);
 }
 
@@ -578,19 +603,66 @@ function InventoryPanel({hud,inputRef,onClose}: {hud: any, inputRef: React.Mutab
 }
 
 function CharCard({id,sel,onSel}: {id: ClassId, sel: ClassId|null, onSel: (id: ClassId)=>void}){
-  const c=CLASSES[id],on=sel===id,hex='#'+c.color.toString(16).padStart(6,'0');
-  return(<div onClick={()=>onSel(id)} style={{cursor:'pointer',width:110,borderRadius:14,background:on?`linear-gradient(160deg,${hex}33,#0d1a22)`:'linear-gradient(160deg,#111824,#080e14)',border:`2px solid ${on?hex:'#2a3a4a'}`,transform:on?'scale(1.06)':'scale(1)',transition:'all .2s',boxShadow:on?`0 0 22px ${hex}66`:''}}><div style={{height:68,background:`linear-gradient(135deg,${hex}44,${hex}11)`,borderRadius:'12px 12px 0 0',display:'flex',alignItems:'center',justifyContent:'center',position:'relative'}}><div style={{width:44,height:44,borderRadius:10,background:hex,boxShadow:`0 0 16px ${hex}aa`,border:'2px solid #fff4'}}/>{c.raro&&<div style={{position:'absolute',top:4,right:4,background:'linear-gradient(135deg,#ffd700,#ff8800)',borderRadius:8,padding:'1px 6px',fontSize:9,fontWeight:900,color:'#1a0000'}}>★RARO</div>}</div><div style={{padding:'8px 8px 10px'}}><div style={{color:'#fff',fontWeight:900,fontSize:12,marginBottom:2}}>{c.name}</div><div style={{color:hex,fontSize:10,fontWeight:700,marginBottom:3}}>{c.role}</div><div style={{color:'#6a8a9a',fontSize:9,lineHeight:1.4}}>{c.power}</div></div></div>);
+  const ch=CHARACTER_DATA[id],on=sel===id,hex=ch.primaryColor;
+  return(<div onClick={()=>onSel(id)} style={{cursor:'pointer',width:'clamp(130px,28vw,160px)',borderRadius:16,background:on?`linear-gradient(160deg,${hex}30,#0d1424)`:'linear-gradient(160deg,#0e1e2e,#060c14)',border:`2px solid ${on?hex:'#1e2e3e'}`,transform:on?'scale(1.06)':'scale(1)',transition:'all .22s cubic-bezier(0.34,1.56,0.64,1)',boxShadow:on?`0 0 30px ${hex}66,0 8px 28px #0008`:'0 4px 16px #0007',flexShrink:0}}>
+    <div style={{height:'clamp(120px,26vw,155px)',borderRadius:'14px 14px 0 0',overflow:'hidden',position:'relative',background:`linear-gradient(160deg,${hex}22,#060c14)`}}>
+      <img src={ch.thumbnail} alt={ch.name} style={{width:'100%',height:'130%',objectFit:'cover',objectPosition:'center top',filter:on?'brightness(1.1)':'brightness(0.88)',transition:'filter .22s'}}/>
+      <div style={{position:'absolute',inset:0,background:`linear-gradient(180deg,transparent 52%,${hex}30 100%)`}}/>
+      {CLASSES[id].raro&&<div style={{position:'absolute',top:8,right:8,background:'linear-gradient(135deg,#ffd700,#ff8800)',borderRadius:8,padding:'2px 7px',fontSize:9,fontWeight:900,color:'#1a0000',boxShadow:'0 0 10px #ffd70088'}}>★ RARO</div>}
+    </div>
+    <div style={{padding:'10px 10px 14px'}}>
+      <div style={{color:'#fff',fontWeight:900,fontSize:13,marginBottom:2}}>{ch.name}</div>
+      <div style={{color:hex,fontSize:10,fontWeight:700,marginBottom:5,textShadow:`0 0 8px ${hex}88`}}>{ch.role}</div>
+      <div style={{fontSize:8.5,color:'#7a9aaa',lineHeight:1.4,marginBottom:7}}>{ch.description.slice(0,54)}…</div>
+      <div style={{padding:'4px 8px',background:`${hex}18`,border:`1px solid ${hex}44`,borderRadius:6,color:hex,fontSize:8.5,fontWeight:700}}>⚡ {ch.power}</div>
+    </div>
+  </div>);
 }
 function Picker({onPick,onBack}: {onPick: (id: ClassId)=>void, onBack: ()=>void}){
   const[sel,setSel]=useState<ClassId|null>(null);
-  return(<div style={{minHeight:'100vh',background:'radial-gradient(ellipse at 50% 18%,#0d3a4a,#06080e)',fontFamily:"'Segoe UI',sans-serif",padding:20,display:'flex',flexDirection:'column',alignItems:'center',position:'relative'}}>
-    <button onClick={onBack} style={{position:'absolute',top:14,left:14,padding:'6px 12px',borderRadius:8,border:'1px solid #ffffff33',background:'#0008',color:'#fff',fontSize:13,cursor:'pointer',zIndex:2}}>← Menu</button>
-    <div style={{textAlign:'center',marginBottom:18,marginTop:8}}><h1 style={{fontFamily:"Georgia,serif",fontSize:'clamp(24px,6vw,44px)',margin:0,background:'linear-gradient(90deg,#22ff88,#44aaff,#ff6b35)',WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent',fontWeight:900,letterSpacing:2}}>ROBÔS DO LUCCA</h1><p style={{color:'#6a9',fontSize:12,margin:'4px 0 0',letterSpacing:3,textTransform:'uppercase'}}>Escolha seu personagem</p></div>
-    <div style={{fontSize:11,color:'#ffcc33',fontWeight:700,marginBottom:7,letterSpacing:2,textTransform:'uppercase'}}>★ Classes Raras</div>
-    <div style={{display:'flex',flexWrap:'wrap',gap:9,justifyContent:'center',marginBottom:14,maxWidth:520}}>{(['espinhoso','senhorTempo','ostronauti'] as ClassId[]).map(id=><CharCard key={id} id={id} sel={sel} onSel={setSel}/>)}</div>
-    <div style={{fontSize:11,color:'#88aacc',fontWeight:700,marginBottom:7,letterSpacing:2,textTransform:'uppercase'}}>Classes Comuns</div>
-    <div style={{display:'flex',flexWrap:'wrap',gap:9,justifyContent:'center',marginBottom:20,maxWidth:520}}>{(['martelaca','lancaChamas','cabecaDura','magico'] as ClassId[]).map(id=><CharCard key={id} id={id} sel={sel} onSel={setSel}/>)}</div>
-    <button disabled={!sel} onClick={()=>sel&&onPick(sel)} style={{padding:'13px 50px',fontSize:18,fontWeight:900,fontFamily:'Georgia,serif',borderRadius:10,border:'2px solid #22ff88',background:sel?'linear-gradient(135deg,#22aa55,#115522)':'#1a1a1a',color:sel?'#fff':'#555',cursor:sel?'pointer':'not-allowed',boxShadow:sel?'0 0 28px #22ff8866':''}}>▶ ENTRAR NO MUNDO</button>
+  const selCh=sel?CHARACTER_DATA[sel]:null;
+  const row=(label: string,labelColor: string,ids: ClassId[])=>(
+    <div style={{marginBottom:16,width:'100%'}}>
+      <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:10,padding:'0 16px'}}>
+        <div style={{flex:1,height:1,background:`linear-gradient(90deg,transparent,${labelColor}44)`}}/>
+        <span style={{fontSize:10,color:labelColor,fontWeight:900,letterSpacing:2.5,textTransform:'uppercase'}}>{label}</span>
+        <div style={{flex:1,height:1,background:`linear-gradient(90deg,${labelColor}44,transparent)`}}/>
+      </div>
+      <div style={{display:'flex',gap:10,overflowX:'auto',padding:'4px 16px 8px',scrollbarWidth:'none'}}>
+        {ids.map(id=><CharCard key={id} id={id} sel={sel} onSel={setSel}/>)}
+      </div>
+    </div>
+  );
+  return(<div style={{position:'fixed',inset:0,background:'linear-gradient(160deg,#060a14 0%,#0c1628 50%,#060a10 100%)',fontFamily:"'Segoe UI',sans-serif",display:'flex',flexDirection:'column',overflowY:'auto'}}>
+    <style>{`@keyframes pickerShine{from{background-position:200% 0}to{background-position:-200% 0}}`}</style>
+    {/* Header */}
+    <div style={{padding:'14px 16px 0',display:'flex',alignItems:'center',gap:10,flexShrink:0}}>
+      <button onClick={onBack} style={{padding:'7px 14px',borderRadius:9,border:'1px solid #ffffff33',background:'#0009',color:'#fff',fontSize:13,cursor:'pointer'}}>← Menu</button>
+      <div style={{flex:1,textAlign:'center'}}>
+        <h1 style={{fontFamily:'Georgia,serif',fontSize:'clamp(20px,5vw,34px)',margin:0,background:'linear-gradient(90deg,#22ff88,#44aaff,#ff6b35,#22ff88)',backgroundSize:'200% 100%',WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent',fontWeight:900,letterSpacing:2,animation:'pickerShine 4s linear infinite'}}>ROBÔS DO LUCCA</h1>
+        <p style={{color:'#5a9a7a',fontSize:10,margin:'3px 0 0',letterSpacing:3,textTransform:'uppercase'}}>Escolha seu personagem</p>
+      </div>
+      <div style={{width:80}}/>
+    </div>
+    {/* Character rows */}
+    <div style={{flex:1,paddingTop:16}}>
+      {row('★ Classes Raras','#ffcc33',['espinhoso','senhorTempo','ostronauti','magico'] as ClassId[])}
+      {row('Classes Comuns','#88aacc',['martelaca','lancaChamas','cabecaDura'] as ClassId[])}
+    </div>
+    {/* Bottom confirm area */}
+    <div style={{padding:'12px 16px 24px',background:'linear-gradient(0deg,#060a14ee,transparent)',flexShrink:0,display:'flex',alignItems:'center',gap:12}}>
+      {selCh?<div style={{display:'flex',alignItems:'center',gap:10,flex:1}}>
+        <div style={{width:44,height:52,borderRadius:10,overflow:'hidden',border:`2px solid ${selCh.accentColor}66`,flexShrink:0}}>
+          <img src={selCh.thumbnail} style={{width:'100%',height:'130%',objectFit:'cover',objectPosition:'top'}}/>
+        </div>
+        <div>
+          <div style={{color:'#fff',fontWeight:900,fontSize:14}}>{selCh.name}</div>
+          <div style={{color:selCh.accentColor,fontSize:10,fontWeight:700}}>{selCh.role}</div>
+          <div style={{fontSize:9,color:'#888'}}>{selCh.power}</div>
+        </div>
+      </div>:<div style={{flex:1,color:'#5a7a8a',fontSize:12,fontStyle:'italic'}}>Toque num robô para selecionar</div>}
+      <button disabled={!sel} onClick={()=>sel&&onPick(sel)} style={{padding:'14px 28px',fontSize:16,fontWeight:900,fontFamily:'Georgia,serif',borderRadius:12,border:`2px solid ${selCh?selCh.accentColor:'#333'}`,background:sel?`linear-gradient(135deg,${selCh!.primaryColor}cc,${selCh!.accentColor}44)`:'#111',color:sel?'#fff':'#444',cursor:sel?'pointer':'not-allowed',boxShadow:sel?`0 0 28px ${selCh!.accentColor}55`:'',transition:'all .2s',whiteSpace:'nowrap'}}>▶ BATALHAR</button>
+    </div>
   </div>);
 }
 
@@ -628,24 +700,26 @@ function Game3D({clsId,onBack}: {clsId: ClassId, onBack: (st: any)=>void}){
 }
 
 function HeroFigure({id,i,onClick}: {id: ClassId, i: number, onClick: ()=>void}){
-  const c=CLASSES[id],hex='#'+c.color.toString(16).padStart(6,'0');
-  return(<div onClick={onClick} style={{position:'relative',display:'flex',flexDirection:'column',alignItems:'center',cursor:'pointer',animation:`rdlFloat ${2.6+i*0.2}s ease-in-out ${i*0.16}s infinite`}}>
-    {c.raro&&<div style={{position:'absolute',top:-7,zIndex:3,background:'linear-gradient(135deg,#ffd700,#ff8800)',borderRadius:7,padding:'0 4px',fontSize:8,fontWeight:900,color:'#1a0000',boxShadow:'0 0 6px #ffcc0088'}}>★</div>}
-    <div style={{width:26,height:26,borderRadius:'50%',background:`radial-gradient(circle at 35% 28%,#ffffffcc,${hex})`,border:`1.5px solid ${hex}`,boxShadow:`0 0 12px ${hex}cc`,marginBottom:-3,zIndex:1}}/>
-    <div style={{width:34,height:44,borderRadius:'11px 11px 7px 7px',background:`linear-gradient(160deg,${hex},#05060a)`,border:`1.5px solid ${hex}aa`,boxShadow:`0 0 14px ${hex}77,inset 0 4px 8px #ffffff22`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:14}}>{c.s1}</div>
-    <div style={{width:36,height:7,borderRadius:'50%',background:`radial-gradient(ellipse,${hex}99,transparent 70%)`,marginTop:1}}/>
-    <div style={{fontSize:7,color:'#eafff4',fontWeight:800,marginTop:1,textShadow:'0 1px 2px #000',whiteSpace:'nowrap'}}>{c.name}</div>
+  const ch=CHARACTER_DATA[id];
+  return(<div onClick={onClick} style={{position:'relative',display:'flex',flexDirection:'column',alignItems:'center',cursor:'pointer',animation:`rdlFloat ${2.6+i*0.2}s ease-in-out ${i*0.15}s infinite`}}>
+    {CLASSES[id].raro&&<div style={{position:'absolute',top:-8,right:-3,zIndex:3,background:'linear-gradient(135deg,#ffd700,#ff8800)',borderRadius:6,padding:'1px 5px',fontSize:7.5,fontWeight:900,color:'#1a0000',boxShadow:'0 0 8px #ffd70077'}}>★</div>}
+    <div style={{width:'clamp(52px,11vw,64px)',height:'clamp(62px,14vw,78px)',borderRadius:12,overflow:'hidden',border:`2px solid ${ch.accentColor}77`,boxShadow:`0 0 18px ${ch.accentColor}55,0 4px 12px #0008`,background:`linear-gradient(160deg,${ch.primaryColor}33,#060c14)`,position:'relative'}}>
+      <img src={ch.thumbnail} alt={ch.name} style={{width:'100%',height:'125%',objectFit:'cover',objectPosition:'center top'}}/>
+      <div style={{position:'absolute',inset:0,background:`linear-gradient(180deg,transparent 60%,${ch.primaryColor}44 100%)`}}/>
+    </div>
+    <div style={{width:'clamp(52px,11vw,64px)',height:5,marginTop:2,borderRadius:'50%',background:`radial-gradient(ellipse,${ch.accentColor}77,transparent 70%)`}}/>
+    <div style={{fontSize:'clamp(6px,1.3vw,7.5px)',color:'#eafff4',fontWeight:800,marginTop:2,textShadow:'0 1px 3px #000',whiteSpace:'nowrap',background:'#000a',borderRadius:4,padding:'1px 4px'}}>{ch.name}</div>
   </div>);
 }
 
-function MainMenu({profile,onBattle,onResetProfile,onSetNickname}: {profile: Profile, onBattle: ()=>void, onResetProfile: ()=>void, onSetNickname: (n: string)=>void}){
+function MainMenu({profile,onBattle,onResetProfile,onSetNickname,onBosses,onCityMap,onPowers}: {profile: Profile, onBattle: ()=>void, onResetProfile: ()=>void, onSetNickname: (n: string)=>void, onBosses: ()=>void, onCityMap: ()=>void, onPowers: ()=>void}){
   const[toast,setToast]=useState<string|null>(null);
   const[showSet,setShowSet]=useState(false);
   const[nickIn,setNickIn]=useState(profile?.nickname||'Lucca');
   const[confirmReset,setConfirmReset]=useState(false);
   const poke=(l: string)=>{setToast(l+' — em breve! 🚧');setTimeout(()=>setToast(null),1600);};
-  const MENU=[{ic:'🎒',l:'Inventário'},{ic:'🤖',l:'Personagens',battle:true},{ic:'🏪',l:'Loja'},{ic:'📋',l:'Missões'},{ic:'🫂',l:'Amigos'},{ic:'🏆',l:'Rankings'}];
-  const HORDER: ClassId[]=['magico','martelaca','ostronauti','senhorTempo','espinhoso','lancaChamas','cabecaDura'];
+  const MENU=[{ic:'⚔️',l:'Batalhar',fn:onBattle,ac:'#22ff88'},{ic:'🤖',l:'Escolher',fn:onBattle,ac:'#44aaff'},{ic:'👹',l:'Chefões',fn:onBosses,ac:'#ff5522'},{ic:'🗺️',l:'Cidade',fn:onCityMap,ac:'#22ddff'},{ic:'⚡',l:'Poderes',fn:onPowers,ac:'#cc44ff'},{ic:'🏆',l:'Ranking',fn:()=>poke('Rankings'),ac:'#ffcc33'}];
+  const HORDER: ClassId[]=[...MENU_CHAR_ORDER as unknown as ClassId[]];
   const chip=(ic: string,val: number)=>(<div style={{display:'flex',alignItems:'center',gap:3,background:'#0009',border:'1px solid #ffffff22',borderRadius:14,padding:'2px 4px 2px 7px'}}><span style={{fontSize:11}}>{ic}</span><span style={{color:'#fff',fontSize:11,fontWeight:800}}>{val}</span><span onClick={()=>poke('Comprar')} style={{width:15,height:15,borderRadius:5,background:'linear-gradient(135deg,#3ad24a,#1a8a2a)',color:'#fff',fontSize:12,fontWeight:900,display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',lineHeight:'1'}}>+</span></div>);
   return(<div style={{position:'fixed',inset:0,overflow:'hidden',fontFamily:"'Segoe UI',sans-serif",background:'linear-gradient(180deg,#5ec3e8 0%,#7fcfe0 38%,#9fd9c8 60%,#3f7a3a 100%)'}}>
     <style>{`@keyframes rdlFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}@keyframes rdlGlow{0%,100%{filter:drop-shadow(0 0 6px rgba(34,255,136,0.4))}50%{filter:drop-shadow(0 0 16px rgba(68,221,255,0.66))}}@keyframes rdlPulse{0%,100%{box-shadow:0 0 16px rgba(34,255,136,0.33),0 5px 0 #0a4a1a}50%{box-shadow:0 0 32px rgba(85,255,153,0.8),0 5px 0 #0a4a1a}}@keyframes rdlDrift{from{transform:translateY(6px)}to{transform:translateY(-10px)}}`}</style>
@@ -675,7 +749,7 @@ function MainMenu({profile,onBattle,onResetProfile,onSetNickname}: {profile: Pro
       </div>
     </div>
     <div style={{position:'absolute',left:6,top:'30%',transform:'translateY(-50%)',zIndex:5,display:'flex',flexDirection:'column',gap:6,background:'#00000055',borderRadius:14,padding:'8px 5px',border:'1px solid #ffffff1a'}}>
-      {MENU.map((m,i)=><div key={i} onClick={()=>m.battle?onBattle():poke(m.l)} style={{display:'flex',flexDirection:'column',alignItems:'center',cursor:'pointer',width:50}}><div style={{width:38,height:38,borderRadius:11,background:'linear-gradient(160deg,#2a4a6a,#13283a)',border:'1px solid #44aaff55',display:'flex',alignItems:'center',justifyContent:'center',fontSize:18,boxShadow:'0 2px 6px #0006'}}>{m.ic}</div><div style={{fontSize:7.5,color:'#dff',fontWeight:700,marginTop:2,textShadow:'0 1px 2px #000'}}>{m.l}</div></div>)}
+      {MENU.map((m,i)=><div key={i} onClick={m.fn} style={{display:'flex',flexDirection:'column',alignItems:'center',cursor:'pointer',width:52}}><div style={{width:40,height:40,borderRadius:12,background:`linear-gradient(160deg,${m.ac}22,#0a1424)`,border:`1.5px solid ${m.ac}55`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:18,boxShadow:`0 2px 8px #0007,0 0 8px ${m.ac}22`,transition:'all .18s'}}>{m.ic}</div><div style={{fontSize:7.5,color:m.ac,fontWeight:700,marginTop:2,textShadow:'0 1px 2px #000'}}>{m.l}</div></div>)}
     </div>
     <div style={{position:'absolute',left:0,right:0,bottom:'20%',display:'flex',justifyContent:'center',alignItems:'flex-end',gap:4,zIndex:3,padding:'0 8px 0 64px',flexWrap:'nowrap'}}>
       {HORDER.map((id,i)=><HeroFigure key={id} id={id} i={i} onClick={onBattle}/>)}
@@ -718,7 +792,7 @@ function BootScreen(){
 export default function App(){
   const[status,setStatus]=useState<'loading'|'ready'>('loading');
   const[profile,setProfile]=useState<Profile|null>(null);
-  const[screen,setScreen]=useState<'menu'|'picker'|'game'>('menu');
+  const[screen,setScreen]=useState<'menu'|'picker'|'game'|'bosses'|'citymap'|'powers'>('menu');
   const[clsId,setClsId]=useState<ClassId|null>(null);
   const profileRef=useRef<Profile|null>(null);profileRef.current=profile;
   useEffect(()=>{
@@ -736,7 +810,10 @@ export default function App(){
   const onSetNickname=(n: string)=>setProfile(p=>p?updateProgress(p,{nickname:String(n||'Lucca').slice(0,20)}):p);
   if(status==='loading')return <BootScreen/>;
   if(!profile)return <BootScreen/>;
-  if(screen==='menu')return <MainMenu profile={profile} onBattle={()=>setScreen('picker')} onResetProfile={onResetProfile} onSetNickname={onSetNickname}/>;
+  if(screen==='bosses')return <BossScreen onBack={()=>setScreen('menu')} bossIdx={(profile.bossProgress?.defeatedIdx??-1)+1}/>;
+  if(screen==='citymap')return <CityMapScreen onBack={()=>setScreen('menu')}/>;
+  if(screen==='powers')return <PowersScreen onBack={()=>setScreen('menu')}/>;
+  if(screen==='menu')return <MainMenu profile={profile} onBattle={()=>setScreen('picker')} onResetProfile={onResetProfile} onSetNickname={onSetNickname} onBosses={()=>setScreen('bosses')} onCityMap={()=>setScreen('citymap')} onPowers={()=>setScreen('powers')}/>;
   if(screen==='picker')return <Picker onPick={(id)=>{setProfile(p=>p?updateProgress(p,{selectedRobot:id}):p);setClsId(id);setScreen('game');}} onBack={()=>setScreen('menu')}/>;
   return <Game3D clsId={clsId!} onBack={(st)=>{if(st){setProfile(p=>p?updateProgress(p,{coins:(p.coins||0)+Math.floor(st.zen||0),level:Math.max(p.level||1,st.level||1),bossProgress:{defeatedIdx:Math.max(p.bossProgress?.defeatedIdx??-1,(st.bossIdx||0)-1)},inventory:st.inventory||p.inventory,equipped:st.equipped||p.equipped}):p);}setScreen('menu');}}/>;
 }

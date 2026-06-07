@@ -1,0 +1,247 @@
+Quero que você transforme meu jogo “Robôs do Lucca” em uma versão visualmente MUITO mais premium, usando como base as imagens de referência que eu subi no projeto.
+
+OBJETIVO
+O jogo deve parecer um jogo mobile premium infantil/familiar, com visual 3D stylized e interface bonita, organizada e coerente com as referências.
+
+IMPORTANTE
+- Não quebre a lógica principal do jogo.
+- Preserve a estrutura funcional já existente (menu, seleção, batalha, HUD, inventário, save, chefões).
+- O foco desta etapa é DIREÇÃO DE ARTE + UI/UX + consistência visual.
+- Pode refatorar componentes visuais, estilos, layout, cores, tipografia e apresentação.
+- Se necessário, crie novos componentes React e arquivos CSS/modules para organizar melhor.
+- Quero um resultado bonito e apresentável, não apenas funcional.
+
+REFERÊNCIAS VISUAIS
+Use as imagens enviadas como referência principal para:
+1. personagens
+2. tela inicial / lobby
+3. HUD de batalha
+4. seleção de personagens
+5. inventário
+6. mapa da cidade
+7. tela de poderes
+8. tela de chefões
+
+ESTILO VISUAL GERAL
+- Mundo biofílico futurista
+- Cidade limpa, verde, tecnológica, com árvores grandes, passarelas, cachoeiras, drones e torres modernas
+- Interface mobile premium
+- Cores principais:
+  - azul petróleo / azul escuro
+  - ciano neon
+  - verde neon
+  - detalhes em amarelo/laranja para moedas/energia
+  - roxo para poderes mágicos
+  - vermelho/laranja para fogo
+- Bordas arredondadas
+- Painéis com brilho suave e profundidade
+- Botões com gradiente e efeito de destaque
+- Sensação de jogo colecionável e heroico
+
+PERSONAGENS PRINCIPAIS
+Quero manter e melhorar visualmente estes personagens, seguindo as referências:
+- Senhor do Tempo
+- Espinhoso
+- Ostronauti
+- Martelaça
+- Lança Chamas
+- Cabeça Dura
+- Mágico
+
+Cada personagem deve ter:
+- nome
+- raridade
+- role/classe
+- poder principal
+- visual consistente com sua arte de referência
+- card bonito na tela de seleção
+
+DIREÇÃO DE CADA PERSONAGEM
+1. Senhor do Tempo
+- raro
+- místico, elegante, azul, temporal
+- capa e chapéu marcantes
+- efeitos circulares/temporais ciano
+
+2. Espinhoso
+- raro
+- robusto, defensivo
+- corpo inspirado em carro blindado com espinhos de energia
+- verde/amarelo com detalhes energéticos
+
+3. Ostronauti
+- raro
+- ofensivo, espacial
+- armadura multicolorida alegre
+- propulsão e sensação de voo
+
+4. Martelaça
+- comum
+- guerreiro físico
+- simpático, com molas e martelos
+- linguagem divertida
+
+5. Lança Chamas
+- comum
+- especialista em área
+- preto/vermelho, cabeça de fogo
+- chama intensa e presença agressiva
+
+6. Cabeça Dura
+- comum
+- tanque resistente
+- robô simpático azul/prata
+- defesa e escudo como destaque
+
+7. Mágico
+- raro
+- conjurador
+- capa roxa
+- energia arcana roxa brilhante
+
+TELAS QUE QUERO MELHORAR
+1. Tela de loading
+- usar logo “Robôs do Lucca”
+- fundo bonito com cidade biofílica
+- barra de carregamento premium
+- frase: “Aventura, amizade, descoberta!”
+
+2. Menu principal / lobby
+- inspirado nas referências
+- personagens em destaque
+- botão “BATALHAR” grande no centro inferior
+- menu lateral com:
+  - Inventário
+  - Personagens
+  - Loja
+  - Missões
+  - Amigos
+  - Rankings
+- topo com level, energia, moedas e gemas
+- botão/evento especial
+- fundo com cidade biofílica premium
+
+3. Seleção de personagens
+- cards bonitos
+- exibir raridade, poder, descrição curta
+- botão “Selecionar”
+- visual de coleção premium
+
+4. Batalha
+- manter gameplay jogável
+- melhorar o HUD para ficar mais próximo da referência
+- joystick visual melhor
+- botões de habilidades mais bonitos
+- minimapa mais legível
+- missão destacada
+- barras de HP/energia mais bonitas
+- tempo ou informação no topo direito
+- visual do cenário mais bonito e coerente com a cidade biofílica
+
+5. Inventário
+- layout premium
+- categorias visuais
+- ícones melhores
+- painéis com profundidade
+- botões mais polidos
+
+6. Mapa da cidade
+- visual em cards/áreas
+- incluir:
+  - Cidade Central
+  - Torre do Tempo
+  - Distrito Vulcânico
+  - Porto Espacial
+  - Vale dos Espinhos
+  - Portal Arcano
+  - Arena Principal
+- deixar visualmente bonito, com thumbnails e labels
+
+7. Tela de poderes
+- tabela visual por personagem
+- linhas como:
+  - ataque básico
+  - habilidade especial
+  - ultimate
+  - pose de vitória
+  - pose de derrota
+- usar thumbnails e layout organizado
+
+8. Tela de chefões
+- cards grandes e impactantes
+- incluir:
+  - Dragão Mecânico
+  - Rei dos Raios
+  - Titã de Ferro
+  - Devorador do Tempo
+  - Boss Final
+- subtítulos:
+  - Fogo e Gelo!
+  - Tormenta Elétrica!
+  - Fortaleza Móvel!
+  - Conexão Temporal!
+  - O Desafio Final!
+
+IMPLEMENTAÇÃO
+- Analise os componentes atuais do jogo.
+- Reestruture os componentes visuais se necessário.
+- Crie um sistema visual consistente para o projeto.
+- Organize em componentes reutilizáveis, por exemplo:
+  - MainMenu
+  - TopBar
+  - SideMenu
+  - BattleHUD
+  - CharacterCard
+  - CharacterSelectScreen
+  - InventoryScreen
+  - CityMapScreen
+  - PowersScreen
+  - BossScreen
+  - LoadingScreen
+- Use CSS modular, styled components ou arquivos CSS bem organizados.
+- Se existirem assets locais das imagens, use-os como thumbnails nas telas.
+- Caso alguma imagem ainda não esteja conectada, deixe o componente preparado para receber a imagem por props ou por um objeto de config.
+
+DADOS / CONFIG
+Crie um arquivo central de configuração para os personagens e outro para as telas principais, algo como:
+- src/data/characters.ts
+- src/data/bosses.ts
+- src/data/zones.ts
+- src/data/uiConfig.ts
+
+Quero que cada personagem tenha:
+- id
+- name
+- rarity
+- role
+- power
+- description
+- primaryColor
+- accentColor
+- thumbnail
+- portrait
+- modelReference
+
+RESULTADO ESPERADO
+No final, quero:
+1. uma interface mais bonita e premium
+2. um menu principal muito mais próximo das referências
+3. seleção de personagens bonita
+4. HUD de batalha refinado
+5. telas extras com visual de jogo de verdade
+6. código organizado e fácil de evoluir
+
+ENTREGUE ASSIM
+1. explique rapidamente o que você vai alterar
+2. faça as alterações no projeto
+3. mostre a estrutura dos novos arquivos/componentes
+4. destaque onde ficaram os dados dos personagens/bosses/telas
+5. se alguma imagem precisar estar em uma pasta específica, diga exatamente qual
+
+Se necessário, pode fazer essa etapa em fases:
+- Fase A: tema visual + layout global
+- Fase B: menu principal + seleção
+- Fase C: HUD da batalha
+- Fase D: telas extras
+
+Comece agora pela Fase A + Fase B + Fase C, já deixando a base pronta para D.
