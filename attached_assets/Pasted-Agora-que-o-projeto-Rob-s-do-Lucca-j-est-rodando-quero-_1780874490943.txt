@@ -1,0 +1,94 @@
+Agora que o projeto **Robôs do Lucca** já está rodando, quero fazer a **Etapa 2: performance mobile + câmera premium**.
+
+Objetivo:
+Melhorar a sensação de jogo sem reescrever tudo. Quero que o jogo fique mais leve, mais bonito de jogar e com uma câmera suave, cinematográfica e confortável para criança jogar no celular.
+
+Prioridades desta etapa:
+
+1. **Melhorar a câmera**
+
+   * Criar ou organizar um sistema de câmera terceira pessoa.
+   * A câmera deve seguir o robô suavemente.
+   * Usar suavização com `lerp`.
+   * Evitar movimentos bruscos.
+   * Olhar para o peito/cabeça do personagem, não para o chão.
+   * Distância ideal: entre 7 e 9 unidades atrás do personagem.
+   * Altura ideal: entre 4 e 5 unidades.
+   * FOV recomendado: entre 50 e 58.
+   * A câmera não deve atravessar o chão nem ficar baixa demais.
+   * A rotação deve parecer natural no mobile.
+
+2. **Melhorar performance**
+
+   * Reduzir peso da cena 3D.
+   * Limitar `pixelRatio` no mobile para algo entre 1.0 e 1.25.
+   * Manter no máximo 1.5 no desktop.
+   * Reduzir sombras dinâmicas.
+   * Desativar `castShadow` em objetos pequenos.
+   * Usar materiais e geometrias reutilizáveis sempre que possível.
+   * Evitar criar objetos novos dentro do loop de animação.
+   * Evitar atualizar estado React a cada frame.
+   * Separar HUD/React do loop 3D quando possível.
+   * Garantir que `requestAnimationFrame` seja limpo corretamente ao sair da tela.
+
+3. **Criar configuração gráfica**
+   Criar um sistema simples de qualidade:
+
+   * `low`
+   * `medium`
+   * `high`
+
+   Com ajustes como:
+
+   * pixelRatio
+   * shadows on/off
+   * quantidade de partículas
+   * qualidade de sombras
+   * quantidade de inimigos simultâneos
+   * intensidade de efeitos visuais
+
+4. **Preservar tudo que já existe**
+   Não remover:
+
+   * Menu principal
+   * Seleção de robôs
+   * Batalha 3D
+   * HUD
+   * Inventário
+   * Chefões
+   * Loot
+   * Missões
+   * Auto-save
+   * Controles mobile
+
+5. **Não adicionar ainda**
+
+   * Login
+   * Supabase
+   * Multiplayer
+   * Chat
+   * Loja real
+   * Anúncios
+   * Sistema de pagamento
+
+6. **Mobile first**
+   O jogo precisa funcionar bem em celular.
+   Priorizar toque, fluidez, legibilidade do HUD e conforto da câmera.
+
+Resultado esperado:
+
+* Jogo mais leve.
+* Câmera mais bonita.
+* Menos travamento.
+* Código mais organizado.
+* Nenhuma funcionalidade quebrada.
+
+Depois de aplicar as mudanças, me informe:
+
+1. Quais arquivos foram alterados.
+2. O que foi otimizado.
+3. Qual configuração gráfica foi criada.
+4. Como testar no celular.
+5. Qual deve ser a próxima etapa.
+
+Faça essa melhoria em partes, com cuidado, sem reescrever o jogo inteiro.

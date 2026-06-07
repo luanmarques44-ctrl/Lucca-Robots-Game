@@ -307,14 +307,24 @@ function makeTowerTex(){const cv=document.createElement('canvas');cv.width=64;cv
 function makeWaterTex(){const cv=document.createElement('canvas');cv.width=32;cv.height=64;const x=cv.getContext('2d')!;x.fillStyle='#bfe8ff';x.fillRect(0,0,32,64);for(let i=0;i<40;i++){x.fillStyle=`rgba(255,255,255,${0.2+Math.random()*0.4})`;x.fillRect(Math.random()*32,Math.random()*64,1+Math.random()*2,4+Math.random()*10);}const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;}
 function makeGlowSprite(color: string){const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d')!;const g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,color);g.addColorStop(0.4,color.replace(')',',0.5)').replace('rgb','rgba'));g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(cv);}
 
-function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef}: {clsId: ClassId, inputRef: React.MutableRefObject<any>, hudRef: React.MutableRefObject<any>, overlayRef: React.MutableRefObject<HTMLCanvasElement|null>, sizeRef: React.MutableRefObject<{w:number,h:number}>}){
+type Quality='low'|'medium'|'high';
+interface QConfig{pr:number;shadows:boolean;smSize:number;particles:number;enemies:number;aa:boolean;camLerp:number;}
+const IS_MOBILE=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)||window.screen.width<820;
+function getQCfg(q: Quality): QConfig {
+  if(q==='low')  return{pr:IS_MOBILE?1.0:1.0, shadows:false,smSize:512, particles:30, enemies:5,aa:false,camLerp:0.14};
+  if(q==='high') return{pr:IS_MOBILE?1.25:1.5,shadows:true, smSize:1024,particles:160,enemies:8,aa:true, camLerp:0.10};
+  return               {pr:IS_MOBILE?1.1:1.25, shadows:true, smSize:512, particles:80, enemies:7,aa:false,camLerp:0.12};
+}
+
+function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,quality}: {clsId: ClassId, inputRef: React.MutableRefObject<any>, hudRef: React.MutableRefObject<any>, overlayRef: React.MutableRefObject<HTMLCanvasElement|null>, sizeRef: React.MutableRefObject<{w:number,h:number}>, quality: Quality}){
   const mountRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     const mount=mountRef.current!,W=mount.clientWidth,H=mount.clientHeight;
     sizeRef.current={w:W,h:H};
-    const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));renderer.setSize(W,H);
-    renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    const qCfg=getQCfg(quality);
+    const renderer=new THREE.WebGLRenderer({antialias:qCfg.aa,powerPreference:"high-performance"});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio,qCfg.pr));renderer.setSize(W,H);
+    renderer.shadowMap.enabled=qCfg.shadows;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     renderer.outputColorSpace=THREE.SRGBColorSpace;
     renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;
     mount.appendChild(renderer.domElement);renderer.domElement.style.display='block';
@@ -324,7 +334,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef}: {clsId: ClassId, in
     const sunSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowSprite('rgb(255,250,220)'),color:0xfff4d8,transparent:true,opacity:0.9,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,toneMapped:false}));sunSprite.scale.set(60,60,1);sunSprite.position.set(60,80,-90);scene.add(sunSprite);
     const camera=new THREE.PerspectiveCamera(56,W/H,0.1,320);
     const hemi=new THREE.HemisphereLight(0xdcefff,0x35562a,1.05);scene.add(hemi);
-    const sun=new THREE.DirectionalLight(0xfff2da,1.35);sun.position.set(30,46,22);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+    const sun=new THREE.DirectionalLight(0xfff2da,1.35);sun.position.set(30,46,22);sun.castShadow=qCfg.shadows;sun.shadow.mapSize.set(qCfg.smSize,qCfg.smSize);
     const sc=sun.shadow.camera as THREE.OrthographicCamera;sc.left=-32;sc.right=32;sc.top=32;sc.bottom=-32;sc.near=1;sc.far=120;sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.025;
     scene.add(sun,sun.target);
     const ground=new THREE.Mesh(new THREE.PlaneGeometry(160,160),new THREE.MeshLambertMaterial({map:makeGroundTex()}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
@@ -339,19 +349,19 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef}: {clsId: ClassId, in
     const obstacles: {x:number,z:number,r:number}[]=[];
     const towerTex=makeTowerTex();const waterTexes: THREE.Texture[]=[];
     const makeTower=(x: number,z: number,h: number)=>{const tt=towerTex.clone();tt.needsUpdate=true;tt.repeat.set(2,Math.round(h/8));const m=new THREE.Mesh(B(6,h,6),new THREE.MeshPhongMaterial({map:tt,shininess:60,specular:new THREE.Color(0x335566),emissive:new THREE.Color(0x0a1a22),emissiveIntensity:0.4}));m.position.set(x,h/2,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);
-      for(let i=0;i<6;i++){const gr=new THREE.Mesh(SP(0.6+Math.random()*0.6,6,6),LMAT(0x2e8a36));gr.position.set(x+(Math.random()-0.5)*6,Math.random()*h,z+(Math.random()-0.5)*6);gr.castShadow=true;scene.add(gr);}
-      const cap=new THREE.Mesh(SP(3.2,10,8),LMAT(0x2e7a30,{emissive:0x123e16,emissiveIntensity:0.5}));cap.scale.set(1,0.5,1);cap.position.set(x,h+0.5,z);cap.castShadow=true;scene.add(cap);
+      for(let i=0;i<6;i++){const gr=new THREE.Mesh(SP(0.6+Math.random()*0.6,6,6),LMAT(0x2e8a36));gr.position.set(x+(Math.random()-0.5)*6,Math.random()*h,z+(Math.random()-0.5)*6);gr.castShadow=false;scene.add(gr);}
+      const cap=new THREE.Mesh(SP(3.2,10,8),LMAT(0x2e7a30,{emissive:0x123e16,emissiveIntensity:0.5}));cap.scale.set(1,0.5,1);cap.position.set(x,h+0.5,z);cap.castShadow=qCfg.shadows;scene.add(cap);
       const wt=makeWaterTex();const wf=new THREE.Mesh(new THREE.PlaneGeometry(2.2,h*0.8),new THREE.MeshBasicMaterial({map:wt,transparent:true,opacity:0.6,depthWrite:false}));wf.position.set(x+3.05,h*0.42,z);wf.rotation.y=Math.PI/2;scene.add(wf);waterTexes.push(wt);
       obstacles.push({x,z,r:4.2});};
     makeTower(-26,-26,30);makeTower(26,-26,26);makeTower(-26,26,24);makeTower(26,26,28);
     const bCols=[0x3a5262,0x4a4a6a,0x3a6252,0x524a3a,0x3a4a72];
-    for(const bx of[-46,-40,40,46])for(const bz of[-46,-40,40,46]){if(Math.random()<0.7){const w=5+Math.random()*4,d=5+Math.random()*4,h=7+Math.random()*16;const bx2=bx+(Math.random()*4-2),bz2=bz+(Math.random()*4-2);const m=new THREE.Mesh(B(w,h,d),LMAT(bCols[Math.floor(Math.random()*5)]));m.position.set(bx2,h/2,bz2);m.castShadow=true;m.receiveShadow=true;scene.add(m);for(let i=0;i<3;i++){const gr=new THREE.Mesh(SP(0.5+Math.random()*0.4,6,6),LMAT(0x2e8a36));gr.position.set(bx2+(Math.random()-0.5)*w,Math.random()*h,bz2+(Math.random()-0.5)*d);scene.add(gr);}obstacles.push({x:bx2,z:bz2,r:Math.max(w,d)/2});}}
+    for(const bx of[-46,-40,40,46])for(const bz of[-46,-40,40,46]){if(Math.random()<0.7){const w=5+Math.random()*4,d=5+Math.random()*4,h=7+Math.random()*16;const bx2=bx+(Math.random()*4-2),bz2=bz+(Math.random()*4-2);const m=new THREE.Mesh(B(w,h,d),LMAT(bCols[Math.floor(Math.random()*5)]));m.position.set(bx2,h/2,bz2);m.castShadow=qCfg.shadows;m.receiveShadow=true;scene.add(m);for(let i=0;i<3;i++){const gr=new THREE.Mesh(SP(0.5+Math.random()*0.4,6,6),LMAT(0x2e8a36));gr.position.set(bx2+(Math.random()-0.5)*w,Math.random()*h,bz2+(Math.random()-0.5)*d);gr.castShadow=false;scene.add(gr);}obstacles.push({x:bx2,z:bz2,r:Math.max(w,d)/2});}}
     const canopies: THREE.Mesh[]=[];
     const makeSuperTree=(x: number,z: number)=>{const tree=new THREE.Group();const trunk=new THREE.Mesh(CY(0.5,0.95,18,8),LMAT(0x241509));trunk.position.y=9;trunk.castShadow=true;tree.add(trunk);
       const disc=new THREE.Mesh(CY(7.5,5.5,1.1,14),LMAT(0x2e6a1e,{emissive:0x123e14,emissiveIntensity:0.5}));disc.position.y=18;disc.castShadow=true;tree.add(disc);
       for(let i=0;i<6;i++){const a=(i/6)*Math.PI*2;const cl=new THREE.Mesh(SP(1.5,8,8),LMAT(0x39a322,{emissive:0x176b1a,emissiveIntensity:0.6}));cl.position.set(Math.cos(a)*5.5,18+Math.sin(a*2)*0.8,Math.sin(a)*5.5);cl.castShadow=true;tree.add(cl);}
       const glowDisc=new THREE.Mesh(CY(7.7,5.7,0.2,14),GMAT(0x44ff88,{transparent:true,opacity:0.25,side:THREE.DoubleSide}));glowDisc.position.y=17.4;tree.add(glowDisc);
-      for(let i=0;i<10;i++){const a=(i/10)*Math.PI*2,r=4+Math.random()*2,len=2.5+Math.random()*4;const vine=new THREE.Mesh(CY(0.05,0.03,len,4),LMAT(0x2a7a16));vine.position.set(Math.cos(a)*r,18-len/2,Math.sin(a)*r);tree.add(vine);}
+      for(let i=0;i<10;i++){const a=(i/10)*Math.PI*2,r=4+Math.random()*2,len=2.5+Math.random()*4;const vine=new THREE.Mesh(CY(0.05,0.03,len,4),LMAT(0x2a7a16));vine.castShadow=false;vine.position.set(Math.cos(a)*r,18-len/2,Math.sin(a)*r);tree.add(vine);}
       tree.position.set(x,0,z);scene.add(tree);obstacles.push({x,z,r:2.2});canopies.push(disc as THREE.Mesh);};
     for(const p of[[-44,10],[44,-10],[-10,44],[10,-44],[-40,-40],[40,40],[0,54],[0,-54]])makeSuperTree(p[0],p[1]);
     const makeCrystals=(x: number,z: number,c: number)=>{const cm=GMAT(c,{transparent:true,opacity:0.92});const grp=new THREE.Group();for(let i=0;i<5;i++){const h=1+Math.random()*2.4,r_=0.16+Math.random()*0.2;const cr=new THREE.Mesh(CN(r_,h,6),cm);cr.position.set((Math.random()-0.5)*2,h/2,(Math.random()-0.5)*2);cr.rotation.z=(Math.random()-0.5)*0.35;grp.add(cr);}grp.position.set(x,0,z);scene.add(grp);obstacles.push({x,z,r:1.1});};
@@ -361,13 +371,13 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef}: {clsId: ClassId, in
     for(const p of[[44,-44],[52,-32]])makeCrystals(p[0],p[1],0x33ddff);
     for(const p of[[-44,-44],[-52,-32]])makeCrystals(p[0],p[1],0x88ee44);
     for(let i=0;i<14;i++){const x_=Math.random()*120-60,z_=Math.random()*120-60;if(Math.abs(x_)<7||Math.abs(z_)<7||Math.hypot(x_,z_)<12)continue;const tree=new THREE.Group();const trk=new THREE.Mesh(CY(0.28,0.4,2.6,6),LMAT(0x5a3a1e));trk.position.y=1.3;trk.castShadow=true;tree.add(trk);const lf=new THREE.Mesh(SP(1.6,8,8),LMAT(0x39992e,{emissive:0x123e14,emissiveIntensity:0.3}));lf.position.y=3.3;lf.castShadow=true;tree.add(lf);tree.position.set(x_,0,z_);scene.add(tree);obstacles.push({x:x_,z:z_,r:0.7});}
-    const N=160,pgeo=new THREE.BufferGeometry(),pos=new Float32Array(N*3);for(let i=0;i<N;i++){pos[i*3]=Math.random()*120-60;pos[i*3+1]=1+Math.random()*16;pos[i*3+2]=Math.random()*120-60;}pgeo.setAttribute('position',new THREE.BufferAttribute(pos,3));const particles=new THREE.Points(pgeo,new THREE.PointsMaterial({color:0x99ffcc,size:0.22,transparent:true,opacity:0.6,depthWrite:false,sizeAttenuation:true,toneMapped:false}));scene.add(particles);
+    const N=qCfg.particles,pgeo=new THREE.BufferGeometry(),pos=new Float32Array(N*3);for(let i=0;i<N;i++){pos[i*3]=Math.random()*120-60;pos[i*3+1]=1+Math.random()*16;pos[i*3+2]=Math.random()*120-60;}pgeo.setAttribute('position',new THREE.BufferAttribute(pos,3));const particles=new THREE.Points(pgeo,new THREE.PointsMaterial({color:0x99ffcc,size:0.22,transparent:true,opacity:0.6,depthWrite:false,sizeAttenuation:true,toneMapped:false}));scene.add(particles);
 
     const player=buildPlayerRobot(clsId);player.position.set(0,0,14);player.rotation.y=Math.PI;scene.add(player);
     const eCols=[0xaa5533,0x6644aa,0xaa4422,0x44aa66,0x8866aa,0xcc4422,0x4488cc];
     const enemies: any[]=[];
     const spawnEnemy=()=>{const col=eCols[Math.floor(Math.random()*eCols.length)];const eg=buildSimpleEnemy(col);eg.scale.set(0.92,0.92,0.92);let ex,ez;do{ex=Math.random()*110-55;ez=Math.random()*110-55;}while(Math.hypot(ex-player.position.x,ez-player.position.z)<16);eg.position.set(ex,0,ez);eg.rotation.y=Math.random()*6.28;scene.add(eg);enemies.push({g:eg,hp:65,maxHp:65,alive:true,lastAtk:0,flash:0,wt:0,wa:0,animT:0,bodyMat:eg.userData.bodyMat,parts:eg.userData.parts,lunge:0,exp:24,zen:18,respawnAt:0});};
-    for(let i=0;i<8;i++)spawnEnemy();
+    for(let i=0;i<qCfg.enemies;i++)spawnEnemy();
     let boss: any=null;const bProj: any[]=[];let teleT=-1,teleX=0,teleZ=0;
     const arenaRing=new THREE.Mesh(new THREE.RingGeometry(14.4,15.2,64),GMAT(0xffcc33,{transparent:true,opacity:0.55,side:THREE.DoubleSide}));arenaRing.rotation.x=-Math.PI/2;arenaRing.position.y=0.06;arenaRing.visible=false;scene.add(arenaRing);
     const bossTele=new THREE.Mesh(new THREE.RingGeometry(2.6,3.2,32),GMAT(0xff3322,{transparent:true,opacity:0,side:THREE.DoubleSide}));bossTele.rotation.x=-Math.PI/2;bossTele.position.y=0.07;bossTele.visible=false;scene.add(bossTele);
@@ -383,7 +393,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef}: {clsId: ClassId, in
     const G: any={hp:100,maxHp:100,mp:60,maxMp:60,level:1,exp:0,zen:0,atk:16,def:5,kills:0,items:0,zoneId:'centro',missionIdx:0,visitedZones:new Set(['centro']),inventory:[],equipped:{arma:null,armadura:null},dead:0,bossIdx:0};
     const floaters: any[]=[];const cds={basic:0,s1:0,s2:0};
     let yaw=0,pitch=0.3,vy=0,grounded=true,animT=0,frameN=0;
-    const clock=new THREE.Clock(),tmp=new THREE.Vector3();
+    const clock=new THREE.Clock(),tmp=new THREE.Vector3(),camDesired=new THREE.Vector3(),camLook=new THREE.Vector3();
     const lerpA=(a: number,b: number,t: number)=>{let d=((b-a+Math.PI)%(Math.PI*2))-Math.PI;if(d<-Math.PI)d+=Math.PI*2;return a+d*t;};
     const addF=(wx: number,wy: number,wz: number,txt: string,col: string,crit: boolean)=>{floaters.push({wx,wy,wz,born:clock.elapsedTime,text:txt,color:col,crit});if(floaters.length>28)floaters.shift();};
     const pFwd=()=>({x:Math.sin(player.rotation.y),z:Math.cos(player.rotation.y)});
@@ -485,8 +495,12 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef}: {clsId: ClassId, in
       particles.rotation.y+=dt*0.015;particles.position.y=Math.sin(now*0.3)*0.4;
       for(const c of canopies)c.rotation.y+=dt*0.03;
       sky.position.copy(camera.position);
-      const cd2=8.2,chh=1.7,desired=tmp.set(player.position.x+Math.sin(yaw)*Math.cos(pitch)*cd2,player.position.y+chh+Math.sin(pitch)*cd2,player.position.z+Math.cos(yaw)*Math.cos(pitch)*cd2);
-      camera.position.lerp(desired,0.14);camera.lookAt(player.position.x,player.position.y+1.8,player.position.z);
+      const camDist=8.5,camH=2.0;
+      const desY=Math.max(player.position.y+1.5,player.position.y+camH+Math.sin(pitch)*camDist);
+      camDesired.set(player.position.x+Math.sin(yaw)*Math.cos(pitch)*camDist,desY,player.position.z+Math.cos(yaw)*Math.cos(pitch)*camDist);
+      camera.position.lerp(camDesired,qCfg.camLerp);
+      camLook.set(player.position.x,player.position.y+2.1,player.position.z);
+      camera.lookAt(camLook);
       sun.target.position.copy(player.position);sun.position.set(player.position.x+30,46,player.position.z+22);
       renderer.render(scene,camera);
       drawOverlay(now);
@@ -498,7 +512,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef}: {clsId: ClassId, in
     const onResize=()=>{const w=mount.clientWidth,h=mount.clientHeight;sizeRef.current={w,h};camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);sizeOverlay();};
     window.addEventListener('resize',onResize);
     return()=>{cancelAnimationFrame(raf);window.removeEventListener('resize',onResize);renderer.dispose();scene.traverse(o=>{if((o as THREE.Mesh).geometry)(o as THREE.Mesh).geometry?.dispose?.();if((o as THREE.Mesh).material){const mm=(o as THREE.Mesh).material;(Array.isArray(mm)?mm:[mm]).forEach((x: any)=>{x.map?.dispose?.();x.dispose?.();})}});if(renderer.domElement.parentNode)renderer.domElement.parentNode.removeChild(renderer.domElement);};
-  },[clsId,inputRef,hudRef,overlayRef,sizeRef]);
+  },[clsId,inputRef,hudRef,overlayRef,sizeRef,quality]);
   return <div ref={mountRef} style={{position:'absolute',inset:0}}/>;
 }
 
@@ -584,6 +598,8 @@ function Game3D({clsId,onBack}: {clsId: ClassId, onBack: (st: any)=>void}){
   const inputRef=useRef({mx:0,my:0,lookDX:0,lookDY:0,jump:false,attack:false,skill1:false,skill2:false,equipItem:null as string|null,sellItem:null as string|null,summonBoss:false,keys:{} as Record<string,boolean>});
   const hudRef=useRef<any>(null),sizeRef=useRef({w:360,h:640}),overlayRef=useRef<HTMLCanvasElement>(null);
   const[hud,setHud]=useState<any>(null);const[showInv,setShowInv]=useState(false);
+  const[quality,setQuality]=useState<Quality>(()=>IS_MOBILE?'low':'medium');
+  const[showQ,setShowQ]=useState(false);
   useEffect(()=>{
     const dn=(e: KeyboardEvent)=>{inputRef.current.keys[e.key.toLowerCase()]=true;if(e.key===' '){inputRef.current.jump=true;e.preventDefault();}if(e.key==='i')setShowInv(v=>!v);};
     const up=(e: KeyboardEvent)=>{inputRef.current.keys[e.key.toLowerCase()]=false;};
@@ -591,11 +607,16 @@ function Game3D({clsId,onBack}: {clsId: ClassId, onBack: (st: any)=>void}){
     const iv=setInterval(()=>{if(hudRef.current)setHud(hudRef.current);},140);
     return()=>{window.removeEventListener('keydown',dn);window.removeEventListener('keyup',up);clearInterval(iv);};
   },[]);
+  const qLabel: Record<Quality,string>={low:'🟢 Baixo',medium:'🟡 Médio',high:'🔴 Alto'};
   const c=CLASSES[clsId];
   return(<div style={{position:'fixed',inset:0,overflow:'hidden',background:'#7bceef'}}>
-    <Scene3D clsId={clsId} inputRef={inputRef} hudRef={hudRef} overlayRef={overlayRef} sizeRef={sizeRef}/>
+    <Scene3D clsId={clsId} inputRef={inputRef} hudRef={hudRef} overlayRef={overlayRef} sizeRef={sizeRef} quality={quality}/>
     <canvas ref={overlayRef} style={{position:'absolute',inset:0,zIndex:2,pointerEvents:'none'}}/>
     <HUD hud={hud} clsId={clsId} onInv={()=>setShowInv(v=>!v)} onBoss={()=>{inputRef.current.summonBoss=true;}}/>
+    <div style={{position:'absolute',top:46,left:8,zIndex:6,display:'flex',flexDirection:'column',alignItems:'flex-start',gap:4}}>
+      <button onPointerDown={e=>{e.stopPropagation();setShowQ(v=>!v);}} style={{padding:'3px 8px',borderRadius:7,border:'1px solid #ffffff33',background:'#0009',color:'#aaffcc',fontSize:10,fontWeight:700,cursor:'pointer',touchAction:'none',letterSpacing:1}}>⚙️ {qLabel[quality]}</button>
+      {showQ&&(['low','medium','high'] as Quality[]).map(q=><button key={q} onPointerDown={e=>{e.stopPropagation();setQuality(q);setShowQ(false);}} style={{padding:'3px 8px',borderRadius:7,border:`1px solid ${q===quality?'#22ff88':'#ffffff22'}`,background:q===quality?'#22ff8822':'#0009',color:q===quality?'#22ff88':'#ccc',fontSize:10,fontWeight:700,cursor:'pointer',touchAction:'none'}}>{qLabel[q]}</button>)}
+    </div>
     <Controls inputRef={inputRef} hud={hud} clsId={clsId}/>
     {showInv&&<InventoryPanel hud={hud} inputRef={inputRef} onClose={()=>setShowInv(false)}/>}
     <div style={{position:'absolute',top:0,left:0,right:0,height:42,background:'linear-gradient(180deg,#000000cc,#00000000)',display:'flex',alignItems:'center',padding:'0 10px',gap:8,zIndex:5}}>
