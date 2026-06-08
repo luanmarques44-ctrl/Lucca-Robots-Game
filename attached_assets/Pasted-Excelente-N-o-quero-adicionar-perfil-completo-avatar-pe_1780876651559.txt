@@ -1,0 +1,161 @@
+Excelente. Não quero adicionar perfil completo, avatar personalizável, histórico de batalhas ou estatísticas avançadas agora.
+
+Vamos fazer a **Etapa 4 — Polimento jogável, responsividade e integração final das telas**.
+
+Objetivo:
+Transformar a versão atual em uma build mais estável, bonita e jogável no celular, sem adicionar complexidade desnecessária.
+
+Prioridades desta etapa:
+
+1. **Integrar todas as telas novas**
+   Garanta que o menu principal navegue corretamente para:
+
+* Batalhar
+* Escolher personagem
+* Chefões
+* Cidade / Mapa
+* Poderes
+* Ranking
+* Inventário
+* Missões, se já existir
+* Voltar ao menu em todas as telas
+
+Não pode ter botão sem função, botão quebrado ou tela inacessível.
+
+2. **Revisar responsividade mobile**
+   O jogo precisa funcionar bem em celular.
+
+Ajustar:
+
+* telas em portrait e landscape
+* botões grandes o suficiente para toque
+* cards com scroll suave
+* textos legíveis
+* HUD sem cobrir o personagem
+* botão BATALHAR bem posicionado
+* menu lateral sem cortar
+* telas de chefões, mapa e poderes com scroll fluido
+
+Use media queries ou lógica responsiva quando necessário.
+
+3. **Melhorar transições**
+   Adicionar transições suaves entre:
+
+* loading → menu
+* menu → seleção de personagem
+* seleção → batalha
+* menu → chefões
+* menu → cidade
+* menu → poderes
+* batalha → menu
+
+Pode usar CSS transitions simples. Não precisa adicionar biblioteca nova se não for necessário.
+
+4. **Polir batalha sem reescrever**
+   Melhorar a sensação da batalha:
+
+* câmera mais confortável
+* HUD mais claro
+* botões de ataque/habilidade mais bonitos
+* feedback visual ao atacar
+* feedback visual ao tomar dano
+* feedback visual ao derrotar inimigo
+* feedback ao pegar loot
+* feedback quando missão é concluída
+* botão de sair da batalha bem visível
+
+Não reescreva a batalha do zero.
+
+5. **Revisar save automático**
+   Garantir que o progresso seja salvo corretamente:
+
+* nickname
+* level
+* XP
+* moedas
+* gemas
+* energia
+* personagem selecionado
+* inventário
+* itens equipados
+* progresso dos chefões
+* missão atual
+
+Testar:
+
+* sair da batalha e voltar ao menu
+* atualizar a página
+* fechar e abrir novamente
+* apagar progresso nas configurações
+
+6. **Ranking simples**
+   Criar uma tela de ranking simples e segura, mesmo que ainda seja local/mock.
+
+Ranking deve mostrar:
+
+* posição
+* nickname
+* level
+* robô favorito
+* chefões derrotados
+
+Não adicionar multiplayer, banco externo ou Supabase ainda.
+Não adicionar chat livre.
+Não adicionar mensagens privadas.
+
+7. **Checklist de bugs**
+   Procure e corrija:
+
+* erros no console
+* warnings importantes
+* imports quebrados
+* imagens não encontradas
+* botões sem ação
+* telas cortando no mobile
+* jogo travando ao trocar de tela
+* memória/renderer Three.js não sendo limpos
+* build quebrando
+
+8. **Preparar para deploy**
+   Garanta que:
+
+* `npm run dev` funcione
+* `npm run build` funcione
+* não existam erros TypeScript graves
+* assets estejam em pastas corretas
+* caminhos de imagens funcionem em produção
+* o projeto esteja pronto para publicar na Vercel/Replit
+
+Não adicionar agora:
+
+* Supabase
+* login real
+* multiplayer
+* compras reais
+* anúncios
+* chat livre
+* mensagens privadas
+* perfil avançado
+* estatísticas profundas
+
+Resultado esperado:
+
+* jogo mais estável
+* navegação completa
+* mobile mais bonito
+* batalha mais gostosa
+* telas conectadas
+* save revisado
+* ranking simples
+* build pronta
+
+Ao final, me entregue:
+
+1. arquivos alterados
+2. bugs encontrados
+3. bugs corrigidos
+4. como testar no celular
+5. resultado do `npm run build`
+6. próxima etapa recomendada
+
+Faça com cuidado, sem reescrever tudo.
