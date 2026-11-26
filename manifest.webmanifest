@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "name": "Robôs do Lucca",
+  "short_name": "Robôs do Lucca",
+  "lang": "pt-BR",
+  "description": "Explore a Cidade Central com os robôs criados pelo Lucca.",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#071b2c",
+  "theme_color": "#071b2c",
+  "icons": [
+    {"src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
