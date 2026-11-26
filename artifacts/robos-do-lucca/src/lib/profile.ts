@@ -16,6 +16,7 @@ const world = z.object({
   plaza:position.extend({x:z.number().min(-450).max(450),z:z.number().min(-450).max(450),y:z.number().min(-80).max(300)}), arena:position,
   explored:z.array(z.string().regex(/^[0-8]$/)).default(['4']), portals:z.array(count.max(8)).default([4]),
   pin:count.max(8).default(1), returned:z.boolean().default(false),
+  portRings:count.max(3).default(0),
   tower:z.object({stage:z.enum(["offer","collect","turnIn","chest","done"]),gears:z.array(count.max(2)).max(3)}).default({stage:"offer",gears:[]}),
 });
 const spawn = () => ({x:0,y:0,z:14});

@@ -451,3 +451,17 @@ img {
   color:#b0fff1; border-radius:12px; padding:5px 8px; pointer-events:none;
 }
 .adventure-flight meter {width:38px; height:12px;}
+
+.game-play-screen .journal-trigger { min-width:64px; }
+.mission-journal {
+  position:fixed; inset:0; margin:auto; width:min(420px,92vw); max-height:90dvh;
+  overflow:auto; padding:20px; border:1px solid #72dfdc; border-radius:20px;
+  background:#112e41; color:#fff8df; font-family:system-ui,sans-serif;
+}
+.mission-journal::backdrop {background:#06172bc7;}
+.mission-journal h2 {font-size:1rem; margin:0 66px 14px 0; color:#a6f0e6;}
+.mission-journal strong {display:flex; align-items:center; gap:10px; font-size:1.25rem;}
+.mission-journal p {margin:12px 0;}
+.journal-actions {display:flex; gap:8px; flex-wrap:wrap;}
+.mission-journal .game-toolbar-button {min-height:64px; min-width:64px; color:#fff8df; background:#245673;}
+.mission-journal .journal-close {position:absolute; top:8px; right:8px;}
