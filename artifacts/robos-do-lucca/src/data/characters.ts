@@ -103,10 +103,10 @@ export const CHARACTER_DATA: Record<string, CharacterData> = {
     role: 'Tanque', power: 'Escudo Impenetrável',
     description: 'Aumenta a defesa drasticamente. Robô simpático azul/prata imbatível.',
     primaryColor: '#3355bb', accentColor: '#55aaff', glow: '#55aaff', color: 0x3355bb,
-    s1: 'bot', s2: 'shield', thumbnail: imgCabecaDura,
+    s1: 'shield', s2: 'bolt', thumbnail: imgCabecaDura,
     skills: [
       {name:'Soco',icon:'fist',desc:'Ataque corpo a corpo sem recarga'},
-      {name:'Habilidade',icon:'shield',desc:'Escudo impenetrável ativo'},
+      {name:'Habilidade',icon:'shield',desc:'Bloqueia dano por 2,5 segundos'},
       {name:'Ultimate',icon:'bolt',desc:'Descarga elétrica do escudo'},
     ],
   },
