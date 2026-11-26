@@ -1,3 +1,4 @@
+import {actions} from './robot-actions';
 import type { IconName } from '../components/GameIcon';
 import imgLancaChamas from '../assets/IMG_4573_1780875254934.webp';
 import imgCabecaDura from '../assets/IMG_4574_1780875254934.webp';
@@ -31,11 +32,11 @@ export const CHARACTER_DATA: Record<string, CharacterData> = {
     role: 'Conjurador', power: 'Esferas de Energia',
     description: 'Atira orbes de energia arcana. Mestre das artes místicas e dos portais.',
     primaryColor: '#7722aa', accentColor: '#cc44ff', glow: '#cc44ff', color: 0x7722aa,
-    s1: 'sparkles', s2: 'wind', thumbnail: imgMagico,
+    s1: actions.magico.first.icon, s2: actions.magico.second.icon, thumbnail: imgMagico,
     skills: [
       {name:'Soco',icon:'fist',desc:'Ataque corpo a corpo sem recarga'},
-      {name:'Habilidade',icon:'wind',desc:'Chuva de esferas mágicas'},
-      {name:'Ultimate',icon:'swirl',desc:'Vórtice arcano devastador'},
+      {name:actions.magico.first.name,icon:actions.magico.first.icon,desc:'Esfera de energia lançada para a frente'},
+      {name:actions.magico.second.name,icon:actions.magico.second.icon,desc:'Vórtice arcano devastador'},
     ],
   },
   senhorTempo: {
@@ -43,11 +44,11 @@ export const CHARACTER_DATA: Record<string, CharacterData> = {
     role: 'Manipulador', power: 'Manipulação Temporal',
     description: 'Cria vórtices e controla o tempo. Elegante e extremamente poderoso.',
     primaryColor: '#1a3a8a', accentColor: '#44aaff', glow: '#44aaff', color: 0x1a3a8a,
-    s1: 'clock', s2: 'pause', thumbnail: imgSenhorTempo,
+    s1: actions.senhorTempo.first.icon, s2: actions.senhorTempo.second.icon, thumbnail: imgSenhorTempo,
     skills: [
       {name:'Soco',icon:'fist',desc:'Ataque corpo a corpo sem recarga'},
-      {name:'Habilidade',icon:'pause',desc:'Congela inimigos no tempo'},
-      {name:'Ultimate',icon:'swirl',desc:'Reinicia o tempo na batalha'},
+      {name:actions.senhorTempo.first.name,icon:actions.senhorTempo.first.icon,desc:'Retarda os inimigos atingidos'},
+      {name:actions.senhorTempo.second.name,icon:actions.senhorTempo.second.icon,desc:'Retarda o chefe e os inimigos próximos'},
     ],
   },
   espinhoso: {
@@ -55,11 +56,11 @@ export const CHARACTER_DATA: Record<string, CharacterData> = {
     role: 'Defensor', power: 'Barreira Espinhosa',
     description: 'Cobre-se de espinhos de energia. Defensor implacável com carro blindado.',
     primaryColor: '#228833', accentColor: '#44ff88', glow: '#44ff88', color: 0x228833,
-    s1: 'bolt', s2: 'impact', thumbnail: imgEspinhoso,
+    s1: actions.espinhoso.first.icon, s2: actions.espinhoso.second.icon, thumbnail: imgEspinhoso,
     skills: [
       {name:'Soco',icon:'fist',desc:'Ataque corpo a corpo sem recarga'},
-      {name:'Habilidade',icon:'impact',desc:'Barreira de espinhos ao redor'},
-      {name:'Ultimate',icon:'shield',desc:'Modo fortaleza total'},
+      {name:actions.espinhoso.first.name,icon:actions.espinhoso.first.icon,desc:'Rajada de espinhos para a frente'},
+      {name:actions.espinhoso.second.name,icon:actions.espinhoso.second.icon,desc:'Espinhos de energia ao redor'},
     ],
   },
   ostronauti: {
@@ -67,11 +68,11 @@ export const CHARACTER_DATA: Record<string, CharacterData> = {
     role: 'Ofensivo', power: 'Propulsor Galáctico',
     description: 'Dash de alta velocidade e impacto. Armadura espacial multicolorida e alegre.',
     primaryColor: '#2255cc', accentColor: '#22ddff', glow: '#22ddff', color: 0x2255cc,
-    s1: 'fist', s2: 'orbit', thumbnail: imgOstronauti,
+    s1: actions.ostronauti.first.icon, s2: actions.ostronauti.second.icon, thumbnail: imgOstronauti,
     skills: [
       {name:'Soco',icon:'fist',desc:'Ataque corpo a corpo sem recarga'},
-      {name:'Habilidade',icon:'orbit',desc:'Dash orbital supersônico'},
-      {name:'Ultimate',icon:'rocket',desc:'Bombardeio espacial em área'},
+      {name:actions.ostronauti.first.name,icon:actions.ostronauti.first.icon,desc:'Dash orbital supersônico'},
+      {name:actions.ostronauti.second.name,icon:actions.ostronauti.second.icon,desc:'Bombardeio espacial em área'},
     ],
   },
   martelaca: {
@@ -79,11 +80,11 @@ export const CHARACTER_DATA: Record<string, CharacterData> = {
     role: 'Guerreiro', power: 'Impacto Sísmico',
     description: 'Golpes poderosos e ataques em área. Simpático, com molas e martelos gigantes.',
     primaryColor: '#ddaa22', accentColor: '#ffdd44', glow: '#ffdd44', color: 0xddaa22,
-    s1: 'hammer', s2: 'settings', thumbnail: imgMartelaca,
+    s1: actions.martelaca.first.icon, s2: actions.martelaca.second.icon, thumbnail: imgMartelaca,
     skills: [
       {name:'Soco',icon:'fist',desc:'Ataque corpo a corpo sem recarga'},
-      {name:'Habilidade',icon:'settings',desc:'Giro de martelos em área'},
-      {name:'Ultimate',icon:'impact',desc:'Impacto sísmico total'},
+      {name:actions.martelaca.first.name,icon:actions.martelaca.first.icon,desc:'Giro de martelos em área'},
+      {name:actions.martelaca.second.name,icon:actions.martelaca.second.icon,desc:'Impacto sísmico total'},
     ],
   },
   lancaChamas: {
@@ -91,11 +92,11 @@ export const CHARACTER_DATA: Record<string, CharacterData> = {
     role: 'Especialista', power: 'Chuva de Fogo',
     description: 'Ataques de fogo em cone e dano contínuo. Presença agressiva e intimidadora.',
     primaryColor: '#cc2200', accentColor: '#ff6600', glow: '#ff6600', color: 0xcc2200,
-    s1: 'flame', s2: 'mountain', thumbnail: imgLancaChamas,
+    s1: actions.lancaChamas.first.icon, s2: actions.lancaChamas.second.icon, thumbnail: imgLancaChamas,
     skills: [
       {name:'Soco',icon:'fist',desc:'Ataque corpo a corpo sem recarga'},
-      {name:'Habilidade',icon:'mountain',desc:'Chuva de magma em área'},
-      {name:'Ultimate',icon:'comet',desc:'Inferno absoluto em AoE'},
+      {name:actions.lancaChamas.first.name,icon:actions.lancaChamas.first.icon,desc:'Fogo em cone à frente'},
+      {name:actions.lancaChamas.second.name,icon:actions.lancaChamas.second.icon,desc:'Chuva de brasas ao redor'},
     ],
   },
   cabecaDura: {
@@ -103,11 +104,11 @@ export const CHARACTER_DATA: Record<string, CharacterData> = {
     role: 'Tanque', power: 'Escudo Impenetrável',
     description: 'Aumenta a defesa drasticamente. Robô simpático azul/prata imbatível.',
     primaryColor: '#3355bb', accentColor: '#55aaff', glow: '#55aaff', color: 0x3355bb,
-    s1: 'shield', s2: 'bolt', thumbnail: imgCabecaDura,
+    s1: actions.cabecaDura.first.icon, s2: actions.cabecaDura.second.icon, thumbnail: imgCabecaDura,
     skills: [
       {name:'Soco',icon:'fist',desc:'Ataque corpo a corpo sem recarga'},
-      {name:'Habilidade',icon:'shield',desc:'Bloqueia dano por 2,5 segundos'},
-      {name:'Ultimate',icon:'bolt',desc:'Descarga elétrica do escudo'},
+      {name:actions.cabecaDura.first.name,icon:actions.cabecaDura.first.icon,desc:'Bloqueia dano por 2,5 segundos'},
+      {name:actions.cabecaDura.second.name,icon:actions.cabecaDura.second.icon,desc:'Descarga elétrica do escudo'},
     ],
   },
 };

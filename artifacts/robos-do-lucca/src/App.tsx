@@ -1,3 +1,5 @@
+import {actions,inPowerRange} from './data/robot-actions';
+import {buildActionEffects} from './lib/robots/action-effects';
 import { robotModels } from './lib/robots';
 import { hardheadDamage, hardheadShield } from './lib/cabeca-dura';
 import {buildLairMarkers,lairs,regionalGuides,regionalEncounter,retreatRadius} from './lib/regional-bosses';
@@ -316,7 +318,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         for(const material of Array.isArray(object.material)?object.material:[object.material])material.dispose();
       });
       for(const {mesh} of bProj){scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}
-      bProj.length=0;arenaRing.visible=false;bossTele.visible=false;teleT=-1;boss=null;
+      bProj.length=0;arenaRing.visible=false;bossTele.visible=false;teleT=-1;boss=null;slowUntil=0;
     }
     function spawnBProj(b: any){const m=new THREE.Mesh(SP(0.42,8,8),GMAT(b.accent));m.position.set(b.g.position.x,b.headY*0.6,b.g.position.z);const dxp=player.position.x-b.g.position.x,dzp=player.position.z-b.g.position.z,dir=Math.atan2(dxp,dzp)+(Math.random()-0.5)*0.45,sp=11;scene.add(m);bProj.push({mesh:m,vx:Math.sin(dir)*sp,vz:Math.cos(dir)*sp,t:3});}
     function hitBoss(dmg: number){if(!boss||!boss.active)return;const crit=Math.random()<0.15;if(crit)dmg=Math.round(dmg*1.8);boss.hp-=dmg;boss.flash=1;addF(boss.g.position.x,boss.headY,boss.g.position.z,String(dmg),crit?'#ffcc33':'#ffffff',crit);if(boss.phase===1&&boss.hp<=boss.maxHp*0.5){boss.phase=2;addF(boss.g.position.x,boss.headY+1,boss.g.position.z,'FASE 2!',boss.accentHex,true);}if(boss.hp<=0)defeatBoss();}
@@ -334,7 +336,12 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     const lootDrops: any[]=[];
     const spawnLoot=(x: number,z: number,lvl: number, bossReward=false)=>{if(!bossReward&&Math.random()>0.4)return;const item=rollLoot(lvl,bossReward);const col=item.rarityColor;const mesh=new THREE.Mesh(SP(0.3,10,10),GMAT(col));mesh.position.set(x,0.6,z);const ring2=new THREE.Mesh(new THREE.RingGeometry(0.34,0.4,18),GMAT(col,{transparent:true,opacity:0.5,side:THREE.DoubleSide}));ring2.rotation.x=-Math.PI/2;ring2.position.y=-0.5;mesh.add(ring2);scene.add(mesh);lootDrops.push({id:Math.random().toString(36).slice(2),x,z,item,mesh,bobT:Math.random()*6.28});if(lootDrops.length>14){const old=lootDrops.shift();scene.remove(old.mesh);}};
     const ring=new THREE.Mesh(new THREE.RingGeometry(0.8,1.1,28),GMAT(0x66ccff,{transparent:true,opacity:0.85,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);let ringT=-1;
-    const beam=new THREE.Mesh(CY(0.07,0.07,1,6),GMAT(0x7fd7ff,{transparent:true,opacity:0.9}));beam.visible=false;scene.add(beam);let beamT=-1;
+    const powerFx=buildActionEffects(), jumpFx=buildActionEffects();
+    scene.add(powerFx.root,jumpFx.root);
+    const kit=actions[clsId];
+    let slowUntil=0, airborneBoost=false, specialPose=0, dashTime=0;
+    const dashVector=new THREE.Vector2();
+
 
 
     const extraLevels = saved.level - 1;
@@ -393,6 +400,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       G.mp-=hardheadShield.energy;
       cds.s1=hardheadShield.cooldown;
       shieldSeconds=hardheadShield.duration;
+      specialPose=.45;
     }
     function receiveDamage(amount:number){
       const damage=hardheadDamage(amount,shieldSeconds);
@@ -400,8 +408,35 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       addF(player.position.x,player.position.y+2.5,player.position.z,
         damage?String(damage):'Defendeu!',damage?'#ff6655':'#59ecff',false);
     }
-    function doSkill1(){if(defender){activateShield();return;}if(cds.s1>0)return;if(G.mp<12){addF(player.position.x,2.6,player.position.z,'MP!','#5599ff',false);return;}cds.s1=1.5;G.mp-=12;const f=pFwd();let best: any=null,bestD=17;for(const e of enemies){if(!e.alive)continue;const dx=e.g.position.x-player.position.x,dz=e.g.position.z-player.position.z,d=Math.hypot(dx,dz),dot=d>0?(dx/d)*f.x+(dz/d)*f.z:1;if(dot>0.15&&d<bestD){best=e;bestD=d;}}if(best){beam.visible=true;beamT=clock.elapsedTime;beam.position.set((player.position.x+best.g.position.x)/2,1.6,(player.position.z+best.g.position.z)/2);const ln=Math.hypot(best.g.position.x-player.position.x,best.g.position.z-player.position.z);beam.scale.set(1,ln,1);beam.lookAt(best.g.position.x,1.6,best.g.position.z);beam.rotateX(Math.PI/2);const at=specialPower(G.atk, G.equipped.arma);hitEnemy(best,Math.round(at*2.4*(0.9+Math.random()*0.25)));}if(boss&&boss.active){const dx=boss.g.position.x-player.position.x,dz=boss.g.position.z-player.position.z,d=Math.hypot(dx,dz),f2=pFwd(),dot=d>0?(dx/d)*f2.x+(dz/d)*f2.z:1;if(dot>0&&d<18){beam.visible=true;beamT=clock.elapsedTime;beam.position.set((player.position.x+boss.g.position.x)/2,1.6,(player.position.z+boss.g.position.z)/2);beam.scale.set(1,d,1);beam.lookAt(boss.g.position.x,1.6,boss.g.position.z);beam.rotateX(Math.PI/2);const at=specialPower(G.atk, G.equipped.arma);hitBoss(Math.round(at*2.4*(0.9+Math.random()*0.25)));}}}
-    function doSkill2(){if(cds.s2>0)return;if(G.mp<24){addF(player.position.x,2.6,player.position.z,'MP!','#5599ff',false);return;}cds.s2=4.2;G.mp-=24;ring.position.set(player.position.x,0.1,player.position.z);ring.visible=true;ringT=clock.elapsedTime;const at=specialPower(G.atk, G.equipped.arma);for(const e of enemies){if(!e.alive)continue;const d=Math.hypot(e.g.position.x-player.position.x,e.g.position.z-player.position.z);if(d<7)hitEnemy(e,Math.round(at*1.75*(0.88+Math.random()*0.25)));}if(boss&&boss.active){const d=Math.hypot(boss.g.position.x-player.position.x,boss.g.position.z-player.position.z);if(d<7)hitBoss(Math.round(at*1.75*(0.88+Math.random()*0.25)));}}
+    function usePower(slot:'s1'|'s2') {
+      if(slot==='s1'&&defender){activateShield();return;}
+      const attack=slot==='s1'?kit.first:kit.second;
+      const cost=slot==='s1'?12:24;
+      if(cds[slot]>0||G.mp<cost)return;
+      cds[slot]=slot==='s1'?1.8:4.2;
+      G.mp-=cost;
+      specialPose=.48;
+      const pos=player.position, heading=player.rotation.y, forward=pFwd();
+      const inRange=(target:THREE.Vector3)=>inPowerRange(attack,target.x-pos.x,target.z-pos.z,forward.x,forward.z);
+      const damage=Math.round(specialPower(G.atk,G.equipped.arma)*attack.strength);
+      if(astronaut&&slot==='s1'){
+        dashTime=.20;
+        dashVector.set(forward.x,forward.z);
+      }
+      let visualReach=attack.reach;
+      if(boss?.active&&inRange(boss.g.position)){
+        if(attack.shape==='orb')visualReach=Math.hypot(boss.g.position.x-pos.x,boss.g.position.z-pos.z);
+        if(attack.slow)slowUntil=clock.elapsedTime+attack.slow;
+        hitBoss(damage);
+      }
+      for(const enemy of enemies){
+        if(enemy.alive&&inRange(enemy.g.position)){
+          if(attack.slow)enemy.slowUntil=clock.elapsedTime+attack.slow;
+          hitEnemy(enemy,damage);
+        }
+      }
+      powerFx.start(attack,pos,heading,visualReach);
+    }
 
     const octx=overlayRef.current!.getContext('2d')!;
     const dpr=Math.min(window.devicePixelRatio,2);
@@ -484,7 +519,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
           const target=portalPoint(to);
           adventure!.update(target.x,target.z);
           player.position.set(target.x,adventure!.floor(target.x,target.z),target.z);
-          camAnchor.copy(player.position); vy=0;jetTime=0;gliding=false;
+          camAnchor.copy(player.position); vy=0;jetTime=0;gliding=false;airborneBoost=false;dashTime=0;
           lastPositionTime=-Infinity;
         }
       }
@@ -501,9 +536,13 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       }
       const punches = inp.punches;
       inp.punches = 0;
-      if (!plaza || boss) for (let punch = 0; punch < punches; punch++) doBasic();
-      if((!plaza || boss)&&(inp.skill1||keys['k'])){inp.skill1=false;doSkill1();}
-      if((!plaza || boss)&&(inp.skill2||keys['l'])){inp.skill2=false;doSkill2();}
+      if (!plaza || exploring) for (let punch = 0; punch < punches; punch++) doBasic();
+      if((!plaza || exploring)&&(inp.skill1||keys['k']))usePower('s1');
+      inp.skill1=false;
+      if((!plaza || exploring)&&(inp.skill2||keys['l']))usePower('s2');
+      inp.skill2=false;
+      specialPose=Math.max(0,specialPose-dt);
+      powerFx.update(dt);jumpFx.update(dt);
       shieldSeconds=Math.max(0,shieldSeconds-dt);
       punchAnimation=Math.max(0,punchAnimation-dt);cds.s1=Math.max(0,cds.s1-dt);cds.s2=Math.max(0,cds.s2-dt);
       G.mp=Math.min(G.maxMp,G.mp+G.maxMp*0.07*dt);G.hp=Math.min(G.maxHp,G.hp+G.maxHp*0.012*dt);
@@ -545,25 +584,34 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       pitch = Math.max(0.06, Math.min(0.92, pitch));
       const up=-my2,ri=mx2,fwd={x:-Math.sin(viewYaw),z:-Math.cos(viewYaw)},rgt={x:Math.cos(viewYaw),z:-Math.sin(viewYaw)};
       let dx=fwd.x*up+rgt.x*ri,dz=fwd.z*up+rgt.z*ri;const len=Math.hypot(dx,dz),moving=activeSteering;
-      const running = keys['shift'] || ((astronaut || (clsId==='espinhoso' && !boss)) && Math.hypot(inp.mx, inp.my) > 0.84);
-      const movementSpeed = gliding ? 14 : astronaut && !running ? 6.4 * THREE.MathUtils.clamp(len, 0, 1) : running ? 10 : 6.4;
+      const running = inp.sprint || keys['shift'] || ((astronaut || (clsId==='espinhoso' && !boss)) && Math.hypot(inp.mx, inp.my) > 0.84);
+      const movementSpeed = gliding ? 14 : (running ? kit.run : 6.4)*THREE.MathUtils.clamp(len,0,1);
       if (moving) {
         dx /= len;
         dz /= len;
         player.rotation.y = lerpA(player.rotation.y, Math.atan2(dx, dz), 1 - Math.exp(-dt * 19));
       }
-      const moveX = moving ? dx * movementSpeed * dt : 0;
-      const moveZ = moving ? dz * movementSpeed * dt : 0;
+      const dashing=dashTime>0&&!talking&&!celebrating;
+      dashTime=Math.max(0,dashTime-dt);
+      const moveX=dashing?dashVector.x*16*dt:moving?dx*movementSpeed*dt:0;
+      const moveZ=dashing?dashVector.y*16*dt:moving?dz*movementSpeed*dt:0;
       if (inp.jump) {
         inp.jump = false;
         if (grounded) {
           vy = 8.4;
+          airborneBoost=false;
           grounded = false;
         } else if (astronaut && !jetUsed) {
           jetUsed = true;
           jetTime = 0.55;
           vy = Math.max(vy, 5.2);
-        } else if (exploring) {gliding=!gliding;inp.cancelGlide=!gliding;jetTime=0;}
+        } else if (astronaut && exploring) {
+          gliding=!gliding;inp.cancelGlide=!gliding;jetTime=0;
+        } else if (!astronaut && !airborneBoost) {
+          airborneBoost=true;
+          vy=Math.max(vy,kit.air);
+          jumpFx.start(kit.first,player.position,player.rotation.y,1.2);
+        }
       }
       const thrust = jetTime > 0;
       jetTime = Math.max(0, jetTime - dt);
@@ -611,6 +659,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       }
       if (grounded) {
         if (!wasGrounded) landing = 1;
+        airborneBoost=false;
         jetUsed = false; gliding=false;inp.cancelGlide=false;
         jetTime = 0;
       }
@@ -651,7 +700,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       const cz=getZoneAt(player.position.x,player.position.z);
       if(!plaza && cz.id!==G.zoneId){G.zoneId=cz.id;G.visitedZones.add(cz.id);addF(player.position.x,3.4,player.position.z,cz.name,cz.color,false);(scene.fog as THREE.FogExp2).color.setHex(cz.fog);hemi.color.setHex(cz.amb);checkMission();}
       model.animate({dt,time:now,speed:moving ? movementSpeed/10 : 0,grounded,landing,
-        punch:punchSide*punchAnimation/0.22,special:Math.max(0,(cds.s1-1.15)/0.35,(cds.s2-3.75)/0.45),
+        punch:punchSide*punchAnimation/0.22,special:specialPose/.48,
         shieldSeconds,thrust,rising:vy>0,gliding,
         driving:clsId==='espinhoso' && exploring && moving && running && grounded && !boss});
 
@@ -659,14 +708,14 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         if(!e.alive){if(now>=e.respawnAt){e.hp=e.maxHp;e.alive=true;e.g.visible=true;let ex2,ez2;do{ex2=Math.random()*110-55;ez2=Math.random()*110-55;}while(Math.hypot(ex2-player.position.x,ez2-player.position.z)<18);e.g.position.set(ex2,0,ez2);}continue;}
         if(e.flash>0){e.flash=Math.max(0,e.flash-dt*4);e.bodyMat.emissiveIntensity=e.flash*0.9;}
         const dxp=player.position.x-e.g.position.x,dzp=player.position.z-e.g.position.z,dp=Math.hypot(dxp,dzp);let em=false;
-        if(dp<22){if(dp>2.4){const s2=3.6*dt;e.g.position.x+=dxp/dp*s2;e.g.position.z+=dzp/dp*s2;e.g.rotation.y=lerpA(e.g.rotation.y,Math.atan2(dxp,dzp),0.2);em=true;}else{if(now-e.lastAtk>1.3){e.lastAtk=now;e.lunge=1;const df=G.def+(G.equipped.armadura?.def||0);const dmg=Math.max(1,Math.round(5-df*0.4+e.maxHp*0.06));receiveDamage(dmg);}}}else{e.wt-=dt;if(e.wt<=0){e.wa=Math.random()*6.28;e.wt=1+Math.random()*2;}e.g.position.x+=Math.cos(e.wa)*1.4*dt;e.g.position.z+=Math.sin(e.wa)*1.4*dt;em=true;}
+        if(dp<22){if(dp>2.4){const s2=3.6*dt*(now<e.slowUntil?.24:1);e.g.position.x+=dxp/dp*s2;e.g.position.z+=dzp/dp*s2;e.g.rotation.y=lerpA(e.g.rotation.y,Math.atan2(dxp,dzp),0.2);em=true;}else{if(now-e.lastAtk>1.3){e.lastAtk=now;e.lunge=1;const df=G.def+(G.equipped.armadura?.def||0);const dmg=Math.max(1,Math.round(5-df*0.4+e.maxHp*0.06));receiveDamage(dmg);}}}else{e.wt-=dt;if(e.wt<=0){e.wa=Math.random()*6.28;e.wt=1+Math.random()*2;}e.g.position.x+=Math.cos(e.wa)*1.4*dt;e.g.position.z+=Math.sin(e.wa)*1.4*dt;em=true;}
         e.g.position.x=Math.max(-70,Math.min(70,e.g.position.x));e.g.position.z=Math.max(-70,Math.min(70,e.g.position.z));
         e.animT+=dt*(em?1:0);const esw=Math.sin(e.animT*10)*0.5;if(e.parts){e.parts.legL.rotation.x=esw;e.parts.legR.rotation.x=-esw;e.lunge=Math.max(0,e.lunge-dt*3);e.parts.armR.rotation.x=-e.lunge*1.6;}
       }
-      if(boss&&boss.active){const b=boss,ud=b.ud||{};if(b.flash>0){b.flash=Math.max(0,b.flash-dt*4);}
+      if(boss&&boss.active){const b=boss,ud=b.ud||{};const bossStep=now<slowUntil?dt*.24:dt;if(b.flash>0){b.flash=Math.max(0,b.flash-dt*4);}
         const dxp=player.position.x-b.g.position.x,dzp=player.position.z-b.g.position.z,dp=Math.hypot(dxp,dzp)||1;
         b.g.rotation.y=lerpA(b.g.rotation.y,Math.atan2(dxp,dzp),0.05);
-        const bspd=(b.phase===2?3.4:2.3);if(dp>4.5){b.g.position.x+=dxp/dp*bspd*dt;b.g.position.z+=dzp/dp*bspd*dt;}
+        const bspd=(b.phase===2?3.4:2.3);if(dp>4.5){b.g.position.x+=dxp/dp*bspd*bossStep;b.g.position.z+=dzp/dp*bspd*bossStep;}
         const lx=b.g.position.x-b.location.x,lz=b.g.position.z-b.location.z;
         const ar=Math.hypot(lx,lz);
         if(ar>13){b.g.position.x=b.location.x+lx*13/ar;b.g.position.z=b.location.z+lz*13/ar;}
@@ -675,8 +724,8 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         if(ud.clockHands){ud.clockHands[0].rotation.z-=dt*1.4;ud.clockHands[1].rotation.z-=dt*0.5;}
         if(ud.crown)ud.crown.rotation.y+=dt*1.0;
         if(ud.core)ud.core.scale.setScalar(1+Math.sin(now*6)*0.14);
-        if(dp<4.5&&now-b.lastMelee>1.4){b.lastMelee=now;const df=G.def+(G.equipped.armadura?.def||0);const dmg=Math.max(3,Math.round(14+b.idx*4-df*0.4));receiveDamage(dmg);}
-        b.atkTimer-=dt;if(b.atkTimer<=0){b.atkTimer=(b.phase===2?1.7:2.7);if(Math.random()<0.5){teleX=player.position.x;teleZ=player.position.z;teleT=now;bossTele.position.set(teleX,0.07,teleZ);bossTele.visible=true;}else{const shots=b.phase===2?3:1;for(let s=0;s<shots;s++)spawnBProj(b);}}}
+        if(dp<4.5&&now-b.lastMelee>(now<slowUntil?3.5:1.4)){b.lastMelee=now;const df=G.def+(G.equipped.armadura?.def||0);const dmg=Math.max(3,Math.round(14+b.idx*4-df*0.4));receiveDamage(dmg);}
+        b.atkTimer-=bossStep;if(b.atkTimer<=0){b.atkTimer=(b.phase===2?1.7:2.7);if(Math.random()<0.5){teleX=player.position.x;teleZ=player.position.z;teleT=now;bossTele.position.set(teleX,0.07,teleZ);bossTele.visible=true;}else{const shots=b.phase===2?3:1;for(let s=0;s<shots;s++)spawnBProj(b);}}}
       if(teleT>=0){const t=(now-teleT)/0.8;(bossTele.material as THREE.MeshBasicMaterial).opacity=0.75*(0.4+0.6*Math.sin(t*Math.PI*4)*(t<0.9?1:0));if(t>=1){bossTele.visible=false;teleT=-1;const pd=Math.hypot(player.position.x-teleX,player.position.z-teleZ);if(pd<3.4){const df=G.def+(G.equipped.armadura?.def||0),bi=boss?boss.idx:0,dmg=Math.max(6,Math.round(28+bi*6-df*0.5));receiveDamage(dmg);}ring.position.set(teleX,0.1,teleZ);ring.visible=true;ringT=now;}}
       for(let i=bProj.length-1;i>=0;i--){const p=bProj[i];p.mesh.position.x+=p.vx*dt;p.mesh.position.z+=p.vz*dt;p.t-=dt;const pdd=Math.hypot(player.position.x-p.mesh.position.x,player.position.z-p.mesh.position.z);if(pdd<1.5){const df=G.def+(G.equipped.armadura?.def||0),bi=boss?boss.idx:0,dmg=Math.max(3,Math.round(15+bi*4-df*0.4));receiveDamage(dmg);scene.remove(p.mesh);bProj.splice(i,1);}else if(p.t<=0){scene.remove(p.mesh);bProj.splice(i,1);}}
       for(let i=lootDrops.length-1;i>=0;i--){const ld=lootDrops[i];ld.bobT+=dt*2;ld.mesh.position.y=0.55+Math.sin(ld.bobT)*0.15;ld.mesh.rotation.y+=dt*1.4;const pd=Math.hypot(player.position.x-ld.x,player.position.z-ld.z);if (pd < 1.8 && G.inventory.length < 24) {
@@ -698,7 +747,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         checkMission();
       }}
       if(ringT>=0){const t=(now-ringT)/0.42;if(t>=1){ring.visible=false;ringT=-1;}else{ring.scale.setScalar(1+t*5.8);(ring.material as THREE.MeshBasicMaterial).opacity=0.85*(1-t);}}
-      if(beamT>=0){const t=(now-beamT)/0.14;if(t>=1){beam.visible=false;beamT=-1;}else (beam.material as THREE.MeshBasicMaterial).opacity=0.9*(1-t);}
+
       if(G.hp<=0&&G.dead===0)G.dead=1;
       if(G.dead===1){G.dead=0;G.hp=Math.floor(G.maxHp*0.6);G.mp=Math.floor(G.maxMp*0.5);const safe=progress.current.world[sceneKey];if(boss?.active){const {x,z}=boss.location;removeBoss();player.position.set(x,0,z+retreatRadius+3);camAnchor.copy(player.position);lastPositionTime=-Infinity;}else player.position.set(safe.x,safe.y,safe.z);vy=0;addF(player.position.x,3,player.position.z,'RENASCEU','#ff5555',true);}
       for(const wt of waterTexes)wt.offset.y=(wt.offset.y-dt*0.9)%1;
@@ -788,7 +837,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
   return <div ref={mountRef} style={{position:'absolute',inset:0}}/>;
 }
 
-function Controls({inputRef,hud,clsId,plazaMode}: {plazaMode: boolean, inputRef: React.MutableRefObject<any>, hud: any, clsId: ClassId}){
+function Controls({inputRef,hud,clsId,plazaMode,exploring}: {plazaMode: boolean, exploring:boolean, inputRef: React.MutableRefObject<any>, hud: any, clsId: ClassId}){
   const baseRef=useRef<HTMLDivElement>(null);const[knob,setKnob]=useState({x:0,y:0});const joyId=useRef<number|null>(null);
   const jS=(e: React.PointerEvent)=>{if(joyId.current!==null)return;(e.currentTarget as Element).setPointerCapture(e.pointerId);joyId.current=e.pointerId;jM(e);};
   const jM=(e: React.PointerEvent)=>{if(joyId.current!==e.pointerId)return;const r=baseRef.current!.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const max=r.width/2,d=Math.hypot(dx,dy);if(d>max){dx=dx/d*max;dy=dy/d*max;}setKnob({x:dx,y:dy});inputRef.current.mx=dx/max;inputRef.current.my=dy/max;};
@@ -797,22 +846,28 @@ function Controls({inputRef,hud,clsId,plazaMode}: {plazaMode: boolean, inputRef:
   const lS=(e: React.PointerEvent)=>{if(lkId.current!==null)return;inputRef.current.looking=true;(e.currentTarget as Element).setPointerCapture(e.pointerId);lkId.current=e.pointerId;lkLast.current={x:e.clientX,y:e.clientY};};
   const lM=(e: React.PointerEvent)=>{if(lkId.current!==e.pointerId)return;inputRef.current.lookDX+=e.clientX-lkLast.current.x;inputRef.current.lookDY+=e.clientY-lkLast.current.y;lkLast.current={x:e.clientX,y:e.clientY};};
   const lE=(e: React.PointerEvent)=>{if(lkId.current!==e.pointerId)return;lkId.current=null;inputRef.current.looking=false;};
+  const [sprint,setSprint]=useState(false);
   useEffect(()=>()=>{
+    inputRef.current.sprint=false;
     inputRef.current.mx=inputRef.current.my=0;
     inputRef.current.looking=false;
   },[inputRef]);
-  const c=CLASSES[clsId];const cds=hud?.cds||{};
-  const fighting=!plazaMode||hud?.bossActive;
+  const kit=actions[clsId];const cds=hud?.cds||{};
+  const fighting=exploring||!plazaMode;
   const sb=(icon: IconName,style: React.CSSProperties,onD: ()=>void,cdV: number,label?: string)=>(<button aria-label={label} onPointerDown={e=>{e.stopPropagation();onD();}} onClick={e=>{if(e.detail===0)onD();}} style={{position:'absolute',borderRadius:'50%',color:'#fff',fontWeight:900,touchAction:'none',zIndex:3,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden',...style}}><GameIcon name={icon} size={Number(style.fontSize)||22}/>{cdV>0.05&&<div style={{position:'absolute',inset:0,background:'#000a',display:'flex',alignItems:'center',justifyContent:'center',fontSize:15,fontWeight:900}}>{cdV.toFixed(1)}</div>}</button>);
   return(<>
     <div onPointerDown={lS} onPointerMove={lM} onPointerUp={lE} onPointerCancel={lE} onLostPointerCapture={lE} style={{position:'absolute',inset:0,touchAction:'none',zIndex:1}}/>
     <div ref={baseRef} onPointerDown={jS} onPointerMove={jM} onPointerUp={jE} onPointerCancel={jE} onLostPointerCapture={jE} style={{position:'absolute',left:18,bottom:22,width:132,height:132,borderRadius:'50%',background:'radial-gradient(circle,#ffffff28,#00000060)',border:'2px solid #ffffff50',touchAction:'none',zIndex:3}}>
       <div style={{position:'absolute',left:'50%',top:'50%',width:50,height:50,marginLeft:-25,marginTop:-25,borderRadius:'50%',background:'radial-gradient(circle,#ffcc33,#aa7700)',border:'2px solid #fff8',transform:`translate(${knob.x}px,${knob.y}px)`,boxShadow:'0 2px 8px #000a'}}/>
     </div>
+    {fighting&&<button className="game-run-button" aria-pressed={sprint} onClick={()=>{
+      const next=!sprint;
+      setSprint(next);inputRef.current.sprint=next;
+    }}><GameIcon name="wind" size={19}/> Correr</button>}
     {fighting&&sb('fist',{right:16,bottom:16,width:92,height:92,fontSize:28,background:'radial-gradient(circle,#ff555588,#7a0000)',border:'3px solid #ff8888'} as React.CSSProperties,()=>inputRef.current.punches++,0,'Soco')}
-    {fighting&&sb(c.s1,{right:120,bottom:99,width:72,height:72,fontSize:24,background:hud?.ready?.s1&&(cds.s1||0)<=0.05?'radial-gradient(circle,#ffaa3366,#7a4400)':'#1a1a22',border:'2px solid #ffaa55',opacity:hud?.ready?.s1?1:0.5} as React.CSSProperties,()=>inputRef.current.skill1=true,cds.s1||0,clsId==='cabecaDura'?'Escudo Impenetrável':'Especial')}
-    {fighting&&sb(c.s2,{right:25,bottom:118,width:72,height:72,fontSize:24,background:hud?.ready?.s2&&(cds.s2||0)<=0.05?'radial-gradient(circle,#bb55ff66,#3a0a55)':'#1a1a22',border:'2px solid #cc88ff',opacity:hud?.ready?.s2?1:0.5} as React.CSSProperties,()=>inputRef.current.skill2=true,cds.s2||0,clsId==='cabecaDura'?'Descarga elétrica':'Especial supremo')}
-    {sb(clsId==='ostronauti'?'rocket':'up',{right:fighting?120:18,bottom:16,width:plazaMode?78:70,height:plazaMode?78:70,fontSize:22,background:'radial-gradient(circle,#33ddff44,#0a3a6a)',border:'2px solid #7fd7ffaa'} as React.CSSProperties,()=>inputRef.current.jump=true,0,clsId==='ostronauti'?'Pular e tocar de novo no ar para voar':'Pular')}
+    {fighting&&sb(kit.first.icon,{right:120,bottom:99,width:72,height:72,fontSize:24,background:hud?.ready?.s1&&(cds.s1||0)<=0.05?'radial-gradient(circle,#ffaa3366,#7a4400)':'#1a1a22',border:'2px solid #ffaa55',opacity:hud?.ready?.s1?1:0.5} as React.CSSProperties,()=>inputRef.current.skill1=true,cds.s1||0,kit.first.name)}
+    {fighting&&sb(kit.second.icon,{right:25,bottom:118,width:72,height:72,fontSize:24,background:hud?.ready?.s2&&(cds.s2||0)<=0.05?'radial-gradient(circle,#bb55ff66,#3a0a55)':'#1a1a22',border:'2px solid #cc88ff',opacity:hud?.ready?.s2?1:0.5} as React.CSSProperties,()=>inputRef.current.skill2=true,cds.s2||0,kit.second.name)}
+    {sb(clsId==='ostronauti'?'rocket':'up',{right:fighting?120:18,bottom:16,width:plazaMode?78:70,height:plazaMode?78:70,fontSize:22,background:'radial-gradient(circle,#33ddff44,#0a3a6a)',border:'2px solid #7fd7ffaa'} as React.CSSProperties,()=>inputRef.current.jump=true,0,'Pular · toque de novo no ar para '+kit.airName)}
   </>);
 }
 
@@ -931,7 +986,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     xp: profile.xp, coins: profile.coins, bossProgress: profile.bossProgress,
     missions:profile.missions, world:profile.world, currentZone:profile.currentZone,
   });
-  const inputRef=useRef({readingJournal:false,readingTower:false,towerAction:null as "guide"|"chest"|null,mapOpen:false,travel:false,pinRequest:null as number|null,cancelGlide:false,mx:0,my:0,lookDX:0,lookDY:0,looking:false,dismissedCelebration:profile.world.stage==="lit",jump:false,interact:false,continueDialogue:false,punches:0,skill1:false,skill2:false,equipItem:null as string|null,sellItem:null as string|null,summonBoss:false,keys:{} as Record<string,boolean>});
+  const inputRef=useRef({sprint:false,readingJournal:false,readingTower:false,towerAction:null as "guide"|"chest"|null,mapOpen:false,travel:false,pinRequest:null as number|null,cancelGlide:false,mx:0,my:0,lookDX:0,lookDY:0,looking:false,dismissedCelebration:profile.world.stage==="lit",jump:false,interact:false,continueDialogue:false,punches:0,skill1:false,skill2:false,equipItem:null as string|null,sellItem:null as string|null,summonBoss:false,keys:{} as Record<string,boolean>});
   const hudRef=useRef<any>(null),sizeRef=useRef({w:360,h:640}),overlayRef=useRef<HTMLCanvasElement>(null);
   const[hud,setHud]=useState<any>(null);const[showInv,setShowInv]=useState(false);
   const quality = profile.quality;
@@ -995,7 +1050,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
       onPin={id=>{inputRef.current.pinRequest=id;}} onOpen={value=>{Object.assign(inputRef.current,{mapOpen:value,keys:{},mx:0,my:0,lookDX:0,lookDY:0,jump:false});setMapOpen(value);}}/>}
     {exploring && plazaHud.airborne && !mapOpen && <div className="adventure-flight"><GameIcon name={plazaHud.gliding?'wind':'rocket'}/><meter aria-label="Energia do jato" min={0} max={1} value={plazaHud.fuel}/></div>}
     {canTravel&&!towerDialog&&!mapOpen&&!guideLine&&plazaHud.regionalGuide<0&&<button className="plaza-talk" onClick={()=>{inputRef.current.travel=true;narrateLumi('Vamos para '+regionNames[dest]);}}><GameIcon name="orbit"/> {regionNames[dest]}</button>}
-    {!mapOpen&&!journalOpen&&!guideLine&&!towerDialog&&!plazaHud?.talking&&!celebrating&&<Controls inputRef={inputRef} hud={hud} clsId={clsId} plazaMode={plazaMode}/>}
+    {!mapOpen&&!journalOpen&&!guideLine&&!towerDialog&&!plazaHud?.talking&&!celebrating&&<Controls inputRef={inputRef} hud={hud} clsId={clsId} plazaMode={plazaMode} exploring={exploring}/>}
     {exploring&&!mapOpen&&!towerDialog&&plazaHud.nearGuide&&!(plazaHud.nearChest&&tower.stage==='chest')&&
       <button className="plaza-talk" onClick={openTowerDialog}><GameIcon name="speech" size={22}/> Falar com Tico</button>}
     {exploring&&!mapOpen&&!towerDialog&&plazaHud.nearChest&&tower.stage==='chest'&&

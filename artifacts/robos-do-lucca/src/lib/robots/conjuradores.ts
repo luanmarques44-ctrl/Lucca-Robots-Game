@@ -109,7 +109,7 @@ export function buildConjurador(temporal:boolean){
   rig.finish();
   return {root,animate(dt:number,t:number,speed:number,grounded:boolean,landing:number,punch:number,special:number){
     rig.animate(dt,t,speed,grounded,landing,punch,special);
-    cape.rotation.x=-.12-speed*.35+Math.sin(t*4)*.062;
+    cape.rotation.x=.19+speed*.27+(grounded?0:.24)+Math.sin(t*4)*.042;
     cape.rotation.z=Math.sin(t*3)*(.04+speed*.045);
     if(hands)hands.rotation.z=-t*.8;
     effects.visible=special>.03;
