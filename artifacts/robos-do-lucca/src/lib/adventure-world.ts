@@ -34,6 +34,32 @@ function floor(x:number,z:number) {
   return u+v<=1 ? a+(b-a)*u+(c-a)*v : d+(c-d)*(1-u)+(b-d)*(1-v);
 }
 
+// A palm leaf is a cambered midrib with individual tapered leaflets. One small mesh
+// is instanced throughout the district; its silhouette reads clearly against the sky.
+function palmFrond() {
+  const points:number[]=[];
+  const colors:number[]=[];
+  const ridge=(t:number)=>new THREE.Vector3(t,0.30*Math.sin(t*Math.PI)-0.19*t*t,0);
+  function triangle(a:THREE.Vector3,b:THREE.Vector3,c:THREE.Vector3,shade:number) {
+    for(const v of [a,b,c]) {points.push(v.x,v.y,v.z); colors.push(shade,shade,shade);}
+  }
+  for(let i=0;i<8;i++) {
+    const t=i/8,n=(i+1)/8,a=ridge(t),b=ridge(n);
+    const span=0.23*Math.sin(Math.PI*(t*0.88+0.065));
+    for(const side of [-1,1]) {
+      const tip=new THREE.Vector3(t+0.18,a.y-span*0.5,side*span);
+      const joint=new THREE.Vector3(t+0.035,a.y-0.018,side*0.032);
+      triangle(a,joint,b,0.92);
+      triangle(joint,tip,b,side===1?0.86:0.99);
+    }
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export function buildAdventureWorld() {
   const root = new THREE.Group();
   root.name='Continente';
@@ -42,12 +68,27 @@ export function buildAdventureWorld() {
   const coordinates = Array.from({length:9},(_,i)=>({x:regionCenter(i%3),z:regionCenter(Math.floor(i/3))}));
   const shapes = {
     box:new THREE.BoxGeometry(1,1,1), drum:new THREE.CylinderGeometry(1,1,1,24),
+    dome:new THREE.SphereGeometry(1,18,6,0,Math.PI*2,0,Math.PI/2),
+    arch:new THREE.TorusGeometry(1,0.115,6,16,Math.PI),
+    rib:new THREE.TorusGeometry(1,0.019,4,16,Math.PI),frond:palmFrond(),
     roof:new THREE.ConeGeometry(1,1,8), leaf:new THREE.IcosahedronGeometry(1,0),
     ring:new THREE.TorusGeometry(1,0.065,5,32), rock:new THREE.DodecahedronGeometry(1,0),
   };
   type Shape=keyof typeof shapes;
   const matte = new THREE.MeshLambertMaterial({color:0xffffff});
   const glow = new THREE.MeshBasicMaterial({color:0xffffff});
+  // Opaque glazing with a baked sky reflection keeps intersecting domes free from alpha sorting.
+  const normals=shapes.dome.getAttribute('normal');
+  const reflections=new Float32Array(normals.count*3);
+  for(let i=0;i<normals.count;i++) {
+    const ny=normals.getY(i),curve=Math.atan2(normals.getZ(i),normals.getX(i));
+    const strip=Math.pow(Math.max(0,Math.cos(curve*3-0.5)),7);
+    const sky=0.60+ny*0.31+strip*0.24;
+    reflections.set([sky*0.90,sky,0.86+0.14*ny],i*3);
+  }
+  shapes.dome.setAttribute('color',new THREE.BufferAttribute(reflections,3));
+  const glazing = new THREE.MeshPhongMaterial({color:0xffffff,vertexColors:true,shininess:78,specular:0x9acbe0});
+  const foliage = new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
   const terrainMaterial = new THREE.MeshLambertMaterial({vertexColors:true});
   const matrix = new THREE.Object3D();
   const color = new THREE.Color();
@@ -65,7 +106,8 @@ export function buildAdventureWorld() {
     }
     function finish() {
       for (const {shape,light,matrices,colors} of batches.values()) {
-        const mesh=new THREE.InstancedMesh(shapes[shape],light?glow:matte,matrices.length);
+        const surface = shape==='frond' ? foliage : shape==='dome' ? glazing : light ? glow : matte;
+        const mesh=new THREE.InstancedMesh(shapes[shape],surface,matrices.length);
         matrices.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,color.setHex(colors[i]));});
         mesh.computeBoundingSphere();mesh.receiveShadow=!light;group.add(mesh);
       }
@@ -82,10 +124,21 @@ export function buildAdventureWorld() {
     if(id===1) {
       // Octagonal clock tower with a double-sided dial. Its entrance faces the road from Lumi.
       horizon.add('drum',0x485177,x,4,at,11,8,11);
-      horizon.add('drum',0x77699b,x,26,at,7.5,36,7.5);
+      horizon.add('drum',0xe4d8b8,x,26,at,7.5,36,7.5);
+      // Long glazed recesses and stone piers pick out the octagonal shaft at distance.
+      for(let i=0;i<8;i++) {
+        const a=i*Math.PI/4;
+        horizon.add('box',0x537e91,x+7.27*Math.sin(a),26,at+7.27*Math.cos(a),2.35,28,0.55,0,a);
+        horizon.add('box',0xf6dfac,x+7.6*Math.sin(a+0.25),26,at+7.6*Math.cos(a+0.25),0.6,30,0.5,0,a+0.25);
+      }
       for(const y of [9,18,32,43]) horizon.add('drum',accent,x,y,at,8.4,1.25,8.4);
       horizon.add('drum',0x534d77,x,49,at,9.3,12,9.3);
-      horizon.add('roof',0x524576,x,62,at,11,15,11);
+      horizon.add('drum',0xeddbb9,x,55.2,at,10.2,1.8,10.2);
+      horizon.add('dome',0x609ec0,x,55.9,at,8.7,10.7,8.7);
+      for(let i=0;i<4;i++) {
+        horizon.add('rib',0xe5bc68,x,55.9,at,8.71,10.73,2.4,0,i*Math.PI/4);
+      }
+      horizon.add('roof',0xd7ae64,x,68.2,at,2.3,4.9,2.3);
       horizon.add('leaf',accent,x,71.6,at,1.9,3.4,1.9,0,0,0,true);
       for(const side of [-1,1]) {
         const faceZ=at+side*9.35;
@@ -95,8 +148,7 @@ export function buildAdventureWorld() {
           const angle=n*Math.PI/6;
           horizon.add('box',accent,x+Math.sin(angle)*4.5,49+Math.cos(angle)*4.5,faceZ+side*0.53,0.28,0.8,0.15,0,0,-angle,true);
         }
-        horizon.add('box',0xffffbf,x-0.68,50.2,faceZ+side*0.62,0.48,3.1,0.18,0,0,0.52,true);
-        horizon.add('box',0xffffbf,x+1.55,50,faceZ+side*0.67,0.36,4,0.18,0,0,-1,true);
+        horizon.add('drum',0xfcdf91,x,49,faceZ+side*0.95,0.53,0.3,0.53,Math.PI/2);
       }
     } else if(id===5) {
       horizon.add('roof',0x80494b,x,18,at,24,36,24);
@@ -121,6 +173,30 @@ export function buildAdventureWorld() {
   // An unbroken distant landmass hides unloaded terrain seams at the edge of the view.
   horizon.add('box',0x8bad8a,0,-0.48,0,900,0.7,900);
   horizon.finish();
+
+  // Four hands share one draw call. Animation only updates the small matrix buffer.
+  const hands=new THREE.InstancedMesh(shapes.box,glow,4);
+  hands.name='Ponteiros da Torre';
+  root.add(hands);
+  let lastTick=-1;
+  function animate(seconds:number) {
+    const tick=Math.floor(seconds*12);
+    if(tick===lastTick) return;
+    lastTick=tick;
+    for(let i=0;i<4;i++) {
+      const side=i<2?1:-1,minute=i%2===0;
+      const angle=side*((minute?0.91:-0.85)+tick*(minute?0.005:0.00042));
+      const length=minute?4.15:3.05;
+      matrix.position.set(Math.sin(angle)*length/2,49+Math.cos(angle)*length/2,-332+side*(minute?10.19:10.08));
+      matrix.rotation.set(0,0,-angle);
+      matrix.scale.set(minute?0.39:0.55,length,0.15);
+      matrix.updateMatrix();hands.setMatrixAt(i,matrix.matrix);
+    }
+    hands.instanceMatrix.needsUpdate=true;
+  }
+  for(let i=0;i<4;i++)hands.setColorAt(i,color.setHex(i%2===0?0xffec94:0xffb876));
+  animate(0);
+  hands.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,49,-332),13);
 
   function load(id:number):Zone {
     const group=new THREE.Group();
@@ -172,6 +248,83 @@ export function buildAdventureWorld() {
         p.add('drum',0x435f73,x,base+height/2,z,1.8,height,1.8);
         p.add('drum',accent,x,base+height-0.08,z,1.81,0.16,1.81);
         body(x,z,1.8,base,base+height);
+      }
+    }
+    if (id===4 || id===1) {
+      const cream=0xf1e2bf, trim=0xffedcd, stone=0xcdae83, blue=0x3289aa, sill=0x658991;
+      function palm(x:number,z:number,height:number,angle:number) {
+        const y=floor(x,z),r=height*0.047;
+        p.add('drum',0x9b7953,x,y+height*0.5,z,r,height,r);
+        body(x,z,r,y,y+height);
+        for(const band of [0.23,0.46,0.7,0.91])p.add('drum',0xbda57c,x,y+height*band,z,r*1.11,height*0.021,r*1.11);
+        p.add('leaf',0x74a24a,x,y+height,z,r*2,r*2,r*2);
+        for(let j=0;j<8;j++) {
+          const yaw=angle+j*Math.PI/4;
+          const reach=height*(j%2?0.66:0.77);
+          p.add('frond',j%2?0x518e56:0x68a862,x,y+height,z,reach,reach,reach,0,yaw,j%2?0.24:-0.03);
+        }
+      }
+      // Setbacks expose cream terraces between continuous bands of turquoise windows.
+      function observatory(x:number,z:number,r:number,h:number,tint:number) {
+        const y=floor(x,z);
+        const tier=(radius:number,base:number,top:number,paint:number)=>{
+          p.add('drum',paint,x,y+(base+top)/2,z,radius,top-base,radius);
+          body(x,z,radius,y+base,y+top);
+        };
+        tier(r*1.07,0,0.8,stone);
+        tier(r,0.8,h*0.33,cream);
+        tier(r*0.97,h*0.33,h*0.48,sill);
+        tier(r*1.03,h*0.48,h*0.53,trim);
+        tier(r*0.79,h*0.53,h*0.83,tint);
+        tier(r*0.84,h*0.83,h*0.89,cream);
+        for(let i=0;i<12;i++){
+          const a=i*Math.PI/6,dx=Math.sin(a),dz=Math.cos(a);
+          p.add('box',cream,x+dx*r*0.97,y+h*0.40,z+dz*r*0.97,0.26,h*0.16,0.34,0,a);
+          p.add('box',cream,x+dx*r*0.79,y+h*0.68,z+dz*r*0.79,0.19,h*0.30,0.3,0,a);
+        }
+        const domeY=y+h*0.89,domeR=r*0.73,domeH=h*0.29;
+        p.add('dome',tint,x,domeY,z,domeR,domeH,domeR);
+        for(let i=0;i<4;i++)p.add('rib',trim,x,domeY,z,domeR+0.035,domeH+0.035,2,0,i*Math.PI/4);
+        // Narrow crown tiers approximate the curved roof for jet-assisted landings.
+        for(let step=0;step<8;step++) {
+          const u=step/8;
+          body(x,z,domeR*Math.sqrt(1-u*u),domeY+domeH*u,domeY+domeH*(step+1)/8);
+        }
+        p.add('drum',stone,x,domeY+domeH+0.24,z,0.35,0.5,0.35);
+      }
+      function arcade(x:number,z:number,r:number,yaw:number) {
+        const y=floor(x,z), span=r*2;
+        for(let i=-1;i<=1;i++){
+          const cx=x+Math.cos(yaw)*span*i,cz=z-Math.sin(yaw)*span*i;
+          p.add('arch',cream,cx,y+3.5,cz,r,r,0.95,0,yaw);
+          for(let n=1;n<8;n++){
+            const a=n*Math.PI/8,dx=r*Math.cos(a),h=y+3.5+r*Math.sin(a);
+            body(cx+Math.cos(yaw)*dx,cz-Math.sin(yaw)*dx,r*0.26,h-r*0.14,h+r*0.14);
+          }
+        }
+        for(const i of [-1.5,-0.5,0.5,1.5]) {
+          const cx=x+Math.cos(yaw)*span*i,cz=z-Math.sin(yaw)*span*i;
+          p.add('drum',stone,cx,y+0.18,cz,0.53,0.36,0.53);
+          p.add('drum',cream,cx,y+1.85,cz,0.35,3.2,0.35);
+          p.add('drum',trim,cx,y+3.36,cz,0.49,0.38,0.49);
+          body(cx,cz,0.49,y,y+3.6);
+        }
+      }
+      if(id===4) {
+        observatory(-21,-59,5.6,9,blue);
+        observatory(-36,-76,8.2,15,0x4d98ad);
+        observatory(45,-75,8.5,17.8,0x5098b3);
+        observatory(66,-91,6.8,10,0x56909f);
+        arcade(-16,-52,2.4,0.23);
+        arcade(45,-56,2.85,-0.4);
+        for(const [x,z,h] of [[-8,-64,8],[31,-59,8.5],[-14,-82,10],[36,-84,7.2],[-7,-124,9],[28,-130,10.3]])palm(x,z,h,x);
+      } else {
+        // Low pavilions frame the tower face, leaving the approach and portal visible.
+        observatory(-24,-305,6.1,11.7,0x58899f);
+        observatory(27,-311,7.2,14.3,0x6094ac);
+        arcade(-22,-289,2.55,0.16);
+        arcade(23,-295,2.55,-0.24);
+        for(const [x,z,h] of [[14,-169,9],[-27,-185,9.7],[11,-242,8.8],[-15,-264,10],[-11,-291,7.7],[12,-302,9]])palm(x,z,h,x*0.35);
       }
     }
     const landmarkZ=cz-32;
@@ -230,9 +383,9 @@ export function buildAdventureWorld() {
   function dispose() {
     for(const [id,zone] of loaded)unload(id,zone);
     root.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose();});
-    Object.values(shapes).forEach(g=>g.dispose());matte.dispose();glow.dispose();terrainMaterial.dispose();
+    Object.values(shapes).forEach(g=>g.dispose());matte.dispose();glow.dispose();glazing.dispose();foliage.dispose();terrainMaterial.dispose();
     solids.length=0;root.clear();
   }
   update(0,0);
-  return {root,update,dispose,floor,solids};
+  return {root,update,animate,dispose,floor,solids};
 }

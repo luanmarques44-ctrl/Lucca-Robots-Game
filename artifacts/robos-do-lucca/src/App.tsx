@@ -1,3 +1,5 @@
+import {buildCityLagoon, bridgeFloor} from './lib/city-lagoon';
+import {coastalSky} from './lib/coastal-sky';
 import { AdventureMap, regionNames } from './components/AdventureMap';
 import { buildAdventureWorld } from './lib/adventure-world';
 import { portalAt, portalPoint, regionAt } from './lib/exploration';
@@ -285,11 +287,11 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     mount.appendChild(renderer.domElement);renderer.domElement.style.display='block';
     const scene=new THREE.Scene();
     scene.fog=new THREE.FogExp2(0xbfeef5,plazaMode?0.0019:0.0078);
-    const sky=new THREE.Mesh(new THREE.SphereGeometry(plazaMode?900:200,16,16),new THREE.MeshBasicMaterial({map:makeSkyTex(),side:THREE.BackSide,fog:false,depthWrite:false}));scene.add(sky);
+    const sky=new THREE.Mesh(new THREE.SphereGeometry(plazaMode?900:200,16,16),new THREE.MeshBasicMaterial({map:plazaMode?coastalSky():makeSkyTex(),toneMapped:!plazaMode,side:THREE.BackSide,fog:false,depthWrite:false}));scene.add(sky);
     const sunSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowSprite('rgb(255,250,220)'),color:0xfff4d8,transparent:true,opacity:0.9,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,toneMapped:false}));sunSprite.scale.set(60,60,1);sunSprite.position.set(60,80,-90);scene.add(sunSprite);
     const camera=new THREE.PerspectiveCamera(56,W/H,0.1,plazaMode?1400:320);
-    const hemi=new THREE.HemisphereLight(0xdcefff,0x35562a,1.05);scene.add(hemi);
-    const sun=new THREE.DirectionalLight(0xfff2da,1.35);sun.position.set(30,46,22);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+    const hemi=new THREE.HemisphereLight(plazaMode?0xfff4db:0xdcefff,plazaMode?0x78b6af:0x35562a,plazaMode?1.28:1.05);scene.add(hemi);
+    const sun=new THREE.DirectionalLight(0xfff2da,plazaMode?1.7:1.35);sun.position.set(30,46,22);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
     const sc=sun.shadow.camera as THREE.OrthographicCamera;const shadowRange=plazaMode?18:32;sc.left=-shadowRange;sc.right=shadowRange;sc.top=shadowRange;sc.bottom=-shadowRange;sc.near=1;sc.far=120;sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.025;
     scene.add(sun,sun.target);
     const world = new THREE.Group();
@@ -343,6 +345,9 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     const plaza = plazaMode ? buildLighthousePlaza() : null;
     const adventure = plaza ? buildAdventureWorld() : null;
     if (adventure) scene.add(adventure.root);
+    const lagoon=plaza ? buildCityLagoon() : null;
+    if(lagoon) scene.add(lagoon.root);
+    const walkingHeight=(x:number,z:number)=>Math.max(adventure?.floor(x,z)??0,bridgeFloor(x,z));
     let explored = saved.world.explored, portals = saved.world.portals;
     let pin = saved.world.pin, returned = saved.world.returned, nearPortal = -1;
     let gliding = false;
@@ -579,7 +584,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         let contact: ReturnType<typeof moveInPlaza> = 'air';
         for(let i=0;i<steps;i++) {
           contact=moveInPlaza(player.position,moveX/steps,vy*dt/steps,moveZ/steps,plaza.solids,
-            exploring?adventure!.floor:undefined,exploring?adventure!.solids:undefined);
+            exploring?walkingHeight:undefined,exploring?adventure!.solids:undefined);
         }
         if (exploring) {
           const region=String(regionAt(player.position.x,player.position.z));
@@ -617,6 +622,8 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       if (plaza) {
         if (plazaStage === 'cell' && Math.hypot(player.position.x - plaza.cell.position.x, player.position.z - plaza.cell.position.z) < 1.3
           && Math.abs(player.position.y + 0.95 - plaza.cell.position.y) < 0.85) plazaStage = 'return';
+        lagoon?.update(now);
+        adventure?.animate(now);
         plaza.update(now, plazaStage);
       } else {
         player.position.x=Math.max(-70,Math.min(70,player.position.x));player.position.z=Math.max(-70,Math.min(70,player.position.z));
