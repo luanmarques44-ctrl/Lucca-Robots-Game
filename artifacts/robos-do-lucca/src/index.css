@@ -465,3 +465,10 @@ img {
 .journal-actions {display:flex; gap:8px; flex-wrap:wrap;}
 .mission-journal .game-toolbar-button {min-height:64px; min-width:64px; color:#fff8df; background:#245673;}
 .mission-journal .journal-close {position:absolute; top:8px; right:8px;}
+
+.regional-health {
+  position:absolute; right:max(12px,env(safe-area-inset-right)); top:52px;
+  display:flex; align-items:center; gap:6px; color:#c1ffee; background:#132b3b;
+  border-radius:10px; padding:5px 10px; pointer-events:none;
+}
+.regional-health meter {width:74px; height:12px;}

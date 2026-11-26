@@ -2,7 +2,7 @@ import { GameIcon } from './GameIcon';
 import { BOSS_LIST } from '../data/bosses';
 import imgRef from '../assets/IMG_4586_1780875254934.webp';
 
-export default function BossScreen({onBack,bossIdx=0}: {onBack:()=>void; bossIdx?:number}) {
+export default function BossScreen({onBack,regional=[]}: {onBack:()=>void; regional?:readonly number[]}) {
   return (
     <div className="game-themed-screen" style={{position:'fixed',inset:0,overflow:'hidden',fontFamily:"'Segoe UI',sans-serif",background:'linear-gradient(160deg,#06080e,#0c1424,#060812)'}}>
       <style>{`
@@ -35,9 +35,9 @@ export default function BossScreen({onBack,bossIdx=0}: {onBack:()=>void; bossIdx
       {/* Boss cards grid */}
       <div style={{position:'relative',zIndex:2,padding:'14px 12px',display:'flex',flexWrap:'wrap',gap:12,justifyContent:'center',overflowY:'auto',maxHeight:'calc(100vh - 80px)'}}>
         {BOSS_LIST.map((boss, idx) => {
-          const defeated = idx < bossIdx;
-          const current = idx === bossIdx;
-          const locked = idx > bossIdx;
+          const defeated = regional.includes(idx);
+          const locked = idx===4 && ![0,1,2,3].every(id=>regional.includes(id));
+          const current = !defeated && !locked;
           return (
             <div key={boss.id} style={{
               width: 'clamp(140px,28vw,190px)',

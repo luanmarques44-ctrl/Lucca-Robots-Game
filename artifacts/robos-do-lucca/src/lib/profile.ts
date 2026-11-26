@@ -27,7 +27,7 @@ const schema = z.object({
   selectedRobot:robot, unlockedRobots:z.array(robot), inventory:z.array(item),
   equipped:z.object({arma:item.nullable(),armadura:item.nullable()}),
   missions:z.object({currentIdx:count, completed:z.array(z.string()), kills:count, items:count, visited:z.array(z.string())}),
-  currentZone:z.string(), bossProgress:z.object({defeatedIdx:z.number().int().min(-1).max(4)}),
+  currentZone:z.string(), bossProgress:z.object({defeatedIdx:z.number().int().min(-1).max(4),regional:z.array(count.max(4)).max(5).default([])}),
   world, quality:z.enum(qualities),
 });
 export type Profile = z.infer<typeof schema>;
@@ -39,7 +39,7 @@ export function newProfile(): Profile {
     createdAt:now,lastSavedAt:now,level:1,xp:0,coins:0,gems:5,energy:30,selectedRobot:'ostronauti',
     unlockedRobots:[...robot.options],inventory:[],equipped:{arma:null,armadura:null},
     missions:{currentIdx:0,completed:[],kills:0,items:0,visited:['centro']},currentZone:'centro',
-    bossProgress:{defeatedIdx:-1},world:newWorld(),quality:'auto'};
+    bossProgress:{defeatedIdx:-1,regional:[]},world:newWorld(),quality:'auto'};
 }
 
 export function parseProfile(raw: unknown): Profile {
