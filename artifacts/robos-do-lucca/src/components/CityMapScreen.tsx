@@ -1,8 +1,9 @@
+import { GameIcon } from './GameIcon';
 import { ZONE_LIST } from '../data/zones';
 
 export default function CityMapScreen({onBack}: {onBack:()=>void}) {
   return (
-    <div style={{position:'fixed',inset:0,overflow:'hidden',fontFamily:"'Segoe UI',sans-serif",background:'linear-gradient(160deg,#060e14,#0a1824,#06100c)'}}>
+    <div className="game-themed-screen" style={{position:'fixed',inset:0,overflow:'hidden',fontFamily:"'Segoe UI',sans-serif",background:'linear-gradient(160deg,#060e14,#0a1824,#06100c)'}}>
       <style>{`@keyframes mapPulse{0%,100%{opacity:0.6}50%{opacity:1}}`}</style>
 
       {/* Decorative background */}
@@ -20,7 +21,7 @@ export default function CityMapScreen({onBack}: {onBack:()=>void}) {
       <div style={{position:'relative',zIndex:2,padding:'14px 16px 0',display:'flex',alignItems:'center',gap:10}}>
         <button onClick={onBack} style={{padding:'7px 14px',borderRadius:9,border:'1px solid #ffffff33',background:'#0008',color:'#fff',fontSize:13,cursor:'pointer'}}>← Voltar</button>
         <div style={{flex:1,textAlign:'center'}}>
-          <h1 style={{fontFamily:'Georgia,serif',fontSize:'clamp(18px,4.5vw,28px)',margin:0,background:'linear-gradient(90deg,#22ff88,#44aaff)',WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent',fontWeight:900,letterSpacing:1}}>🗺️ MAPA DA CIDADE</h1>
+          <h1 style={{fontFamily:'Georgia,serif',fontSize:'clamp(18px,4.5vw,28px)',margin:0,background:'linear-gradient(90deg,#22ff88,#44aaff)',WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent',fontWeight:900,letterSpacing:1}}><GameIcon name="map"/> MAPA DA CIDADE</h1>
           <div style={{color:'#22ff8888',fontSize:10,letterSpacing:2,textTransform:'uppercase',marginTop:2}}>Cidade Biofílica · Mundo Aberto</div>
         </div>
         <div style={{width:80}}/>
@@ -44,7 +45,7 @@ export default function CityMapScreen({onBack}: {onBack:()=>void}) {
               display:'flex',alignItems:'center',justifyContent:'center',
               position:'relative',fontSize:48,
             }}>
-              <span style={{filter:`drop-shadow(0 0 12px ${zone.color})`}}>{zone.emoji}</span>
+              <span style={{filter:`drop-shadow(0 0 12px ${zone.color})`}}><GameIcon name={zone.icon}/></span>
               <div style={{
                 position:'absolute',bottom:6,left:8,right:8,
                 background:'#000a',borderRadius:6,padding:'2px 6px',

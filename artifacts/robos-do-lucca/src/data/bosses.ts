@@ -1,3 +1,4 @@
+import type { IconName } from '../components/GameIcon';
 export interface BossData {
   id: string;
   name: string;
@@ -7,7 +8,7 @@ export interface BossData {
   description: string;
   weakness: string;
   phase2Label: string;
-  emoji: string;
+  icon: IconName;
 }
 
 export const BOSS_LIST: BossData[] = [
@@ -20,7 +21,7 @@ export const BOSS_LIST: BossData[] = [
     description: 'Controla chamas e gelo simultaneamente. Fase 2: velocidade e dano dobrados.',
     weakness: 'Ataques temporais e elétricos.',
     phase2Label: 'Fúria Glacial',
-    emoji: '🐉',
+    icon: 'dragon',
   },
   {
     id: 'raios',
@@ -31,7 +32,7 @@ export const BOSS_LIST: BossData[] = [
     description: 'Invoca tempestades elétricas e raios em cadeia. Teleporta rapidamente.',
     weakness: 'Ataques de terra e espinhos.',
     phase2Label: 'Sobrecarga Total',
-    emoji: '⚡',
+    icon: 'bolt',
   },
   {
     id: 'tita',
@@ -42,7 +43,7 @@ export const BOSS_LIST: BossData[] = [
     description: 'Blindagem quase impenetrável. Usa canhões de alta potência em área.',
     weakness: 'Chamas e ataques mágicos.',
     phase2Label: 'Modo Assalto',
-    emoji: '🤖',
+    icon: 'robot',
   },
   {
     id: 'tempo',
@@ -53,7 +54,7 @@ export const BOSS_LIST: BossData[] = [
     description: 'Manipula o tempo para roubar turnos e congelar heróis. Fase 2: clona ataques.',
     weakness: 'Ataques físicos e fogo.',
     phase2Label: 'Loop Infinito',
-    emoji: '🌀',
+    icon: 'swirl',
   },
   {
     id: 'final',
@@ -64,6 +65,6 @@ export const BOSS_LIST: BossData[] = [
     description: 'O inimigo supremo. Combina todos os poderes dos chefões anteriores.',
     weakness: 'Trabalho em equipe e coragem!',
     phase2Label: 'Forma Final',
-    emoji: '💀',
+    icon: 'skull',
   },
 ];

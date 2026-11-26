@@ -1,9 +1,10 @@
+import { GameIcon } from './GameIcon';
 import { BOSS_LIST } from '../data/bosses';
-import imgRef from '@assets/IMG_4586_1780875254934.png';
+import imgRef from '../assets/IMG_4586_1780875254934.webp';
 
 export default function BossScreen({onBack,bossIdx=0}: {onBack:()=>void; bossIdx?:number}) {
   return (
-    <div style={{position:'fixed',inset:0,overflow:'hidden',fontFamily:"'Segoe UI',sans-serif",background:'linear-gradient(160deg,#06080e,#0c1424,#060812)'}}>
+    <div className="game-themed-screen" style={{position:'fixed',inset:0,overflow:'hidden',fontFamily:"'Segoe UI',sans-serif",background:'linear-gradient(160deg,#06080e,#0c1424,#060812)'}}>
       <style>{`
         @keyframes bossGlow{0%,100%{box-shadow:0 0 18px var(--ac,#ff5522)66}50%{box-shadow:0 0 36px var(--ac,#ff5522)aa,0 0 60px var(--ac,#ff5522)33}}
         @keyframes bossFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
@@ -25,7 +26,7 @@ export default function BossScreen({onBack,bossIdx=0}: {onBack:()=>void; bossIdx
       <div style={{position:'relative',zIndex:2,padding:'14px 16px 0',display:'flex',alignItems:'center',gap:10}}>
         <button onClick={onBack} style={{padding:'7px 14px',borderRadius:9,border:'1px solid #ffffff33',background:'#0008',color:'#fff',fontSize:13,cursor:'pointer'}}>← Voltar</button>
         <div style={{flex:1,textAlign:'center'}}>
-          <h1 style={{fontFamily:'Georgia,serif',fontSize:'clamp(20px,5vw,30px)',margin:0,background:'linear-gradient(90deg,#ff5522,#ffcc33,#ff5522)',WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent',fontWeight:900,letterSpacing:2}}>⚔️ CHEFÕES</h1>
+          <h1 style={{fontFamily:'Georgia,serif',fontSize:'clamp(20px,5vw,30px)',margin:0,background:'linear-gradient(90deg,#ff5522,#ffcc33,#ff5522)',WebkitBackgroundClip:'text',WebkitTextFillColor:'transparent',fontWeight:900,letterSpacing:2}}><GameIcon name="swords"/> CHEFÕES</h1>
           <div style={{color:'#888',fontSize:11,marginTop:2}}>Derrote-os para subir de nível</div>
         </div>
         <div style={{width:80}}/>
@@ -49,7 +50,7 @@ export default function BossScreen({onBack,bossIdx=0}: {onBack:()=>void; bossIdx
               position: 'relative',
               animation: current ? 'bossFloat 3s ease-in-out infinite' : 'none',
             }}>
-              {/* Boss emoji art */}
+              {/* Boss icon art */}
               <div style={{
                 height: 110,
                 background: `linear-gradient(160deg,${boss.accentHex}22,#0a0814)`,
@@ -57,10 +58,10 @@ export default function BossScreen({onBack,bossIdx=0}: {onBack:()=>void; bossIdx
                 fontSize: 60,
                 position:'relative',
               }}>
-                <span style={{filter:`drop-shadow(0 0 16px ${boss.accentHex})`}}>{boss.emoji}</span>
-                {locked && <div style={{position:'absolute',inset:0,background:'#000a',display:'flex',alignItems:'center',justifyContent:'center',fontSize:28}}>🔒</div>}
-                {defeated && <div style={{position:'absolute',top:8,right:8,background:'#22ff8822',border:'1px solid #22ff88',borderRadius:20,padding:'2px 8px',fontSize:9,color:'#22ff88',fontWeight:700}}>✓ DERROTADO</div>}
-                {current && <div style={{position:'absolute',top:8,right:8,background:`${boss.accentHex}22`,border:`1px solid ${boss.accentHex}`,borderRadius:20,padding:'2px 8px',fontSize:9,color:boss.accentHex,fontWeight:900}}>⚔️ ATUAL</div>}
+                <span style={{filter:`drop-shadow(0 0 16px ${boss.accentHex})`}}><GameIcon name={boss.icon}/></span>
+                {locked && <div style={{position:'absolute',inset:0,background:'#000a',display:'flex',alignItems:'center',justifyContent:'center',fontSize:28}}><GameIcon name="lock"/></div>}
+                {defeated && <div style={{position:'absolute',top:8,right:8,background:'#22ff8822',border:'1px solid #22ff88',borderRadius:20,padding:'2px 8px',fontSize:9,color:'#22ff88',fontWeight:700}}><GameIcon name="check"/> DERROTADO</div>}
+                {current && <div style={{position:'absolute',top:8,right:8,background:`${boss.accentHex}22`,border:`1px solid ${boss.accentHex}`,borderRadius:20,padding:'2px 8px',fontSize:9,color:boss.accentHex,fontWeight:900}}><GameIcon name="swords"/> ATUAL</div>}
               </div>
               <div style={{padding:'10px 12px 14px'}}>
                 <div style={{color:'#fff',fontWeight:900,fontSize:13,marginBottom:2}}>{boss.name}</div>
@@ -73,7 +74,7 @@ export default function BossScreen({onBack,bossIdx=0}: {onBack:()=>void; bossIdx
                   <span style={{fontSize:9,color:'#666'}}>{boss.hp.toLocaleString()} HP</span>
                 </div>
                 <div style={{marginTop:6,fontSize:9,color:'#666'}}>
-                  <span style={{color:'#ffcc3388'}}>⚠️ Fraqueza: </span>{boss.weakness}
+                  <span style={{color:'#ffcc3388'}}><GameIcon name="warning"/> Fraqueza: </span>{boss.weakness}
                 </div>
               </div>
             </div>

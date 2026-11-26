@@ -1,4 +1,5 @@
 import { defineConfig } from "vite";
+import { offlineBuild } from "./pwa/build-offline";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
@@ -31,6 +32,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    offlineBuild(import.meta.dirname),
     runtimeErrorOverlay(),
     ...(process.env.NODE_ENV !== "production" &&
     process.env.REPL_ID !== undefined

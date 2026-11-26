@@ -1,23 +1,39 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="pt-BR">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#071b2c">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Robôs do Lucca">
+    <meta name="description" content="Explore a Cidade Central com os robôs criados pelo Lucca.">
     <title>Robôs do Lucca</title>
-    <meta name="description" content="Robôs do Lucca — built on Replit. Update this description to reflect the app." />
-    <meta name="robots" content="index, follow" />
-    <meta property="og:title" content="Robôs do Lucca" />
-    <meta property="og:description" content="Robôs do Lucca — built on Replit. Update this description to reflect the app." />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Robôs do Lucca" />
-    <meta name="twitter:description" content="Robôs do Lucca — built on Replit. Update this description to reflect the app." />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg">
+    <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%apple-touch-icon.png">
+    <link rel="manifest" href="%BASE_URL%manifest.webmanifest">
+    <style>
+      html, body { margin:0; background:#071b2c; }
+      #launch-panel { position:fixed; inset:0; z-index:100; display:grid; align-content:center; justify-items:center; gap:10px; box-sizing:border-box; padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom); background:radial-gradient(ellipse at 50% 22%,#14475c,#071b2c 65%); color:#effaff; text-align:center; font:600 16px system-ui,sans-serif; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+      #launch-panel h1 { font-size:clamp(24px,5vh,36px); margin:0; }
+      #launch-panel img { width:clamp(56px,15vh,84px); height:auto; border-radius:22%; }
+      #launch-panel progress { width:min(250px,80vw); height:12px; accent-color:#53eade; }
+      #launch-panel p { margin:0; }
+      #launch-panel button { border:2px solid #418d9f; color:#effaff; background:#123747; border-radius:16px; min-height:64px; min-width:64px; padding:6px 18px; font:inherit; }
+      #launch-actions { display:flex; gap:10px; justify-content:center; }
+    </style>
   </head>
   <body>
+    <div id="launch-panel" aria-label="Carregamento do jogo">
+      <img src="%BASE_URL%favicon.svg" width="72" height="72" alt="">
+      <h1>Robôs do Lucca</h1>
+      <p id="launch-message" role="status">Abrindo a aventura…</p>
+      <progress id="launch-progress" aria-label="Arquivos preparados"></progress>
+      <div id="launch-actions">
+        <button id="launch-retry" hidden>Tentar de novo</button>
+        <button id="launch-play" hidden>Jogar agora</button>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
