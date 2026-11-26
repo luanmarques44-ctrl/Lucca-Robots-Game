@@ -10,4 +10,9 @@ O modo Automático começa com resolução de até 1,5× e ajusta o custo da ima
 
 Para o primeiro uso offline, abra o jogo online pela Tela de Início e aguarde a preparação terminar. Cada versão tem o próprio pacote offline. Os avanços da partida ficam no IndexedDB, separado do cache de arquivos.
 
-A próxima fase aprovada no roteiro é o protótipo navegável das regiões. Seu início depende do aceite da Fundação pelo Bradock.
+
+## Percurso da Torre
+
+Ao acender o Farol, OSTRONAUTI pode sair pelo caminho iluminado da Cidade Central e explorar o continente. A primeira viagem leva à Torre do Tempo, cerca de 300 metros ao norte. Encostar no portal ativa a viagem de volta. Nos portais já descobertos, o pino do mapa escolhe o destino da viagem.
+
+O mapa tem nove setores de 300 metros. Uma visita revela o setor. O progresso guarda as descobertas, os portais, o destino marcado e o último ponto seguro. Para planar, pule e acione o jato no ar. Na descida o robô abre os braços. Tocar no jato novamente alterna o planeio. Pousar recarrega o jato.

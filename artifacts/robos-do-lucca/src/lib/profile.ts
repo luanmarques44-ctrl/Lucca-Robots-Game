@@ -13,12 +13,14 @@ export type Item = z.infer<typeof item>;
 const position = z.object({x:z.number().min(-80).max(80), y:z.number().min(0).max(32), z:z.number().min(-80).max(80)});
 const world = z.object({
   scene:z.enum(['plaza','arena']), stage:z.enum(['arrival','cell','return','lit']),
-  plaza:position, arena:position,
+  plaza:position.extend({x:z.number().min(-450).max(450),z:z.number().min(-450).max(450),y:z.number().min(-80).max(300)}), arena:position,
+  explored:z.array(z.string().regex(/^[0-8]$/)).default(['4']), portals:z.array(count.max(8)).default([4]),
+  pin:count.max(8).default(1), returned:z.boolean().default(false),
 });
 const spawn = () => ({x:0,y:0,z:14});
-const newWorld = (): z.infer<typeof world> => ({scene:'plaza',stage:'arrival',plaza:spawn(),arena:spawn()});
+const newWorld = (): z.infer<typeof world> => world.parse({scene:'plaza',stage:'arrival',plaza:spawn(),arena:spawn()});
 const schema = z.object({
-  schemaVersion:z.literal(2), userId:z.string(), nickname:z.string().max(20), isGuest:z.boolean(), provider:z.string(),
+  schemaVersion:z.literal(3), userId:z.string(), nickname:z.string().max(20), isGuest:z.boolean(), provider:z.string(),
   createdAt:count, lastSavedAt:count, level:count.min(1), xp:count, coins:count, gems:count, energy:count,
   selectedRobot:robot, unlockedRobots:z.array(robot), inventory:z.array(item),
   equipped:z.object({arma:item.nullable(),armadura:item.nullable()}),
@@ -31,7 +33,7 @@ export type SavedRun = Pick<Profile, 'coins'|'level'|'xp'|'inventory'|'equipped'
 
 export function newProfile(): Profile {
   const now = Date.now();
-  return {schemaVersion:2,userId:'guest_'+crypto.randomUUID(),nickname:'Lucca',isGuest:true,provider:'guest',
+  return {schemaVersion:3,userId:'guest_'+crypto.randomUUID(),nickname:'Lucca',isGuest:true,provider:'guest',
     createdAt:now,lastSavedAt:now,level:1,xp:0,coins:0,gems:5,energy:30,selectedRobot:'ostronauti',
     unlockedRobots:[...robot.options],inventory:[],equipped:{arma:null,armadura:null},
     missions:{currentIdx:0,completed:[],kills:0,items:0,visited:['centro']},currentZone:'centro',
@@ -40,12 +42,13 @@ export function newProfile(): Profile {
 
 export function parseProfile(raw: unknown): Profile {
   const version = z.object({schemaVersion:z.number().int().optional()}).parse(raw).schemaVersion ?? 1;
-  if (version > 2) throw new Error('Este progresso precisa de uma versão mais recente do jogo.');
-  if (version === 2) return schema.parse(raw);
+  if (version > 3) throw new Error('Este progresso precisa de uma versão mais recente do jogo.');
+  if (version === 3) return schema.parse(raw);
+  if (version === 2) return schema.parse({...raw as object,schemaVersion:3});
   // Fill only fields that did not exist in the older save format.
   const old = z.object({missions:z.object({currentIdx:count,completed:z.array(z.string())}).optional()}).passthrough().parse(raw);
   if (!('userId' in old || 'level' in old || 'inventory' in old)) throw new Error('Perfil antigo inválido.');
-  return schema.parse({...newProfile(),...old,schemaVersion:2,world:newWorld(),quality:'auto',
+  return schema.parse({...newProfile(),...old,schemaVersion:3,world:newWorld(),quality:'auto',
     missions:{currentIdx:0,completed:[],...old.missions,kills:0,items:0,visited:['centro']}});
 }
 
@@ -57,12 +60,12 @@ function checksum(bytes: Uint8Array) {
 export function exportCode(profile: Profile) {
   const bytes = new TextEncoder().encode(JSON.stringify(profile));
   const binary = Array.from(bytes, byte => String.fromCharCode(byte)).join('');
-  return 'RDL2.' + checksum(bytes) + '.' + btoa(binary);
+  return 'RDL3.' + checksum(bytes) + '.' + btoa(binary);
 }
 export function importCode(input: string) {
   const code = input.replace(/\s/g,'');
   const parts = code.split('.');
-  if (code.length > 4_000_000 || parts.length !== 3 || parts[0] !== 'RDL2') throw new Error('Código inválido.');
+  if (code.length > 4_000_000 || parts.length !== 3 || !['RDL2','RDL3'].includes(parts[0])) throw new Error('Código inválido.');
   const bytes = Uint8Array.from(atob(parts[2]), char=>char.charCodeAt(0));
   if (checksum(bytes) !== parts[1]) throw new Error('Código incompleto.');
   return parseProfile(JSON.parse(new TextDecoder().decode(bytes)));
@@ -130,7 +133,7 @@ export async function loadProfile(): Promise<Profile> {
   if (active) {
     try { return parseProfile(active.profile); }
     catch (error) {
-      if (active.profile?.schemaVersion > 2) throw error;
+      if (active.profile?.schemaVersion > 3) throw error;
       const previous = await readRecord('backup');
       if (!previous) throw error;
       const restored = parseProfile(previous.profile);

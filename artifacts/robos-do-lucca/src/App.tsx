@@ -1,3 +1,6 @@
+import { AdventureMap, regionNames } from './components/AdventureMap';
+import { buildAdventureWorld } from './lib/adventure-world';
+import { portalAt, portalPoint, regionAt } from './lib/exploration';
 import { batchRigidPieces } from './lib/static-meshes';
 import { loadProfile, saveProfile, qualities, type Profile, type Item, type ClassId, type SavedRun, type Quality } from './lib/profile';
 import { qualityNames, controlRenderer } from './lib/render-quality';
@@ -281,10 +284,10 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;
     mount.appendChild(renderer.domElement);renderer.domElement.style.display='block';
     const scene=new THREE.Scene();
-    scene.fog=new THREE.FogExp2(0xbfeef5,0.0078);
-    const sky=new THREE.Mesh(new THREE.SphereGeometry(200,16,16),new THREE.MeshBasicMaterial({map:makeSkyTex(),side:THREE.BackSide,fog:false,depthWrite:false}));scene.add(sky);
+    scene.fog=new THREE.FogExp2(0xbfeef5,plazaMode?0.0019:0.0078);
+    const sky=new THREE.Mesh(new THREE.SphereGeometry(plazaMode?900:200,16,16),new THREE.MeshBasicMaterial({map:makeSkyTex(),side:THREE.BackSide,fog:false,depthWrite:false}));scene.add(sky);
     const sunSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowSprite('rgb(255,250,220)'),color:0xfff4d8,transparent:true,opacity:0.9,depthWrite:false,fog:false,blending:THREE.AdditiveBlending,toneMapped:false}));sunSprite.scale.set(60,60,1);sunSprite.position.set(60,80,-90);scene.add(sunSprite);
-    const camera=new THREE.PerspectiveCamera(56,W/H,0.1,320);
+    const camera=new THREE.PerspectiveCamera(56,W/H,0.1,plazaMode?1400:320);
     const hemi=new THREE.HemisphereLight(0xdcefff,0x35562a,1.05);scene.add(hemi);
     const sun=new THREE.DirectionalLight(0xfff2da,1.35);sun.position.set(30,46,22);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
     const sc=sun.shadow.camera as THREE.OrthographicCamera;const shadowRange=plazaMode?18:32;sc.left=-shadowRange;sc.right=shadowRange;sc.top=shadowRange;sc.bottom=-shadowRange;sc.near=1;sc.far=120;sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.025;
@@ -338,6 +341,11 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       batchRigidPieces(world,fixed);
     }
     const plaza = plazaMode ? buildLighthousePlaza() : null;
+    const adventure = plaza ? buildAdventureWorld() : null;
+    if (adventure) scene.add(adventure.root);
+    let explored = saved.world.explored, portals = saved.world.portals;
+    let pin = saved.world.pin, returned = saved.world.returned, nearPortal = -1;
+    let gliding = false;
     let plazaStage: PlazaStage = saved.world.stage;
     let talking = false;
     if (plaza) {
@@ -391,7 +399,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       }
       const m = last.missions;
       const zone = plaza ? last.currentZone : G.zoneId;
-      if (last.world.scene === sceneKey && last.world.stage === plazaStage && last.world[sceneKey] === point &&
+      if (last.world.explored === explored && last.world.portals === portals && last.world.pin === pin && last.world.returned === returned && last.world.scene === sceneKey && last.world.stage === plazaStage && last.world[sceneKey] === point &&
           m.kills === G.kills && m.items === G.items && m.currentIdx === G.missionIdx && m.visited.length === G.visitedZones.size &&
           last.currentZone === zone && G.level === last.level && G.exp === last.xp && G.zen === last.coins &&
           G.inventory === last.inventory && G.equipped.arma === last.equipped.arma &&
@@ -399,7 +407,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       const run: SavedRun = {
         level:G.level, xp:G.exp, coins:G.zen, inventory:G.inventory, equipped:{...G.equipped},
         bossProgress:{defeatedIdx},currentZone:zone, missions:{...m,completed:[...G.completed],currentIdx:G.missionIdx,kills:G.kills,items:G.items,visited:[...G.visitedZones]},
-        world:{...last.world,scene:sceneKey,stage:plazaStage,[sceneKey]:point},
+        world:{...last.world,explored,portals,pin,returned,scene:sceneKey,stage:plazaStage,[sceneKey]:point},
       };
       progress.current = run;
       onProgress(run);
@@ -475,6 +483,21 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       clock.elapsedTime += dt;
       frameN++;
       const now=clock.elapsedTime,inp=inputRef.current,keys=inp.keys;
+      const exploring = !!adventure && plazaStage === 'lit';
+      if (exploring && inp.pinRequest !== null) {pin=inp.pinRequest;inp.pinRequest=null;}
+      if (inp.mapOpen) {checkpoint();return;}
+      if (inp.travel) {
+        inp.travel=false;
+        const from=portalAt(player.position.x,player.position.z);
+        const to=from===4 || (pin!==from && portals.includes(pin)) ? pin : 4;
+        if (exploring && grounded && from>=0 && to!==from && portals.includes(from) && portals.includes(to)) {
+          const target=portalPoint(to);
+          adventure!.update(target.x,target.z);
+          player.position.set(target.x,adventure!.floor(target.x,target.z),target.z);
+          camAnchor.copy(player.position); vy=0;jetTime=0;gliding=false;
+          lastPositionTime=-Infinity;
+        }
+      }
       if(inp.equipItem){const it=G.inventory.find((x: any)=>x.uid===inp.equipItem);if(it){const old=G.equipped[it.slot];G.equipped[it.slot]=it;G.inventory=G.inventory.filter((x: any)=>x.uid!==it.uid);if(old)G.inventory = [...G.inventory, old];addF(player.position.x,3,player.position.z,'Equipado!','#33ff99',false);}inp.equipItem=null;}
       if(inp.sellItem){const it=G.inventory.find((x: any)=>x.uid===inp.sellItem);if(it){const val=Math.floor((it.atk+it.def)*6*(1+(it.plus||0)));G.zen+=val;G.inventory=G.inventory.filter((x: any)=>x.uid!==it.uid);addF(player.position.x,2.8,player.position.z,'+'+val+' Zen','#ffcc33',false);}inp.sellItem=null;}
       if(inp.summonBoss){inp.summonBoss=false;summonBoss();}
@@ -497,7 +520,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       }
       let mx2=inp.mx,my2=inp.my;if(keys['w'])my2=-1;if(keys['s'])my2=1;if(keys['a'])mx2=-1;if(keys['d'])mx2=1;
       const celebrating = plazaMode && plazaStage === 'lit' && !inp.dismissedCelebration;
-      if (talking || celebrating) {
+      if (talking || celebrating || inp.mapOpen) {
         mx2 = my2 = 0;
         inp.jump = false;
       }
@@ -524,7 +547,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       const up=-my2,ri=mx2,fwd={x:-Math.sin(viewYaw),z:-Math.cos(viewYaw)},rgt={x:Math.cos(viewYaw),z:-Math.sin(viewYaw)};
       let dx=fwd.x*up+rgt.x*ri,dz=fwd.z*up+rgt.z*ri;const len=Math.hypot(dx,dz),moving=activeSteering;
       const running = keys['shift'] || (astronaut !== null && Math.hypot(inp.mx, inp.my) > 0.84);
-      const movementSpeed = astronaut && !running ? 6.4 * THREE.MathUtils.clamp(len, 0, 1) : running ? 10 : 6.4;
+      const movementSpeed = gliding ? 14 : astronaut && !running ? 6.4 * THREE.MathUtils.clamp(len, 0, 1) : running ? 10 : 6.4;
       if (moving) {
         dx /= len;
         dz /= len;
@@ -541,15 +564,39 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
           jetUsed = true;
           jetTime = 0.55;
           vy = Math.max(vy, 5.2);
-        }
+        } else if (exploring) {gliding=!gliding;inp.cancelGlide=!gliding;jetTime=0;}
       }
       const thrust = jetTime > 0;
       jetTime = Math.max(0, jetTime - dt);
       landing = Math.max(0, landing - dt * 4.5);
       vy = thrust ? Math.min(8, vy + 11 * dt) : vy - 22 * dt;
+      if (exploring && jetUsed && jetTime===0 && vy<0 && !inp.cancelGlide) gliding=true;
+      if (gliding) vy=Math.max(vy,-1.9);
       const wasGrounded = grounded;
       if (plaza) {
-        const contact = moveInPlaza(player.position, moveX, vy * dt, moveZ, plaza.solids);
+        adventure!.update(player.position.x,player.position.z);
+        const steps=Math.max(1,Math.ceil(dt*60));
+        let contact: ReturnType<typeof moveInPlaza> = 'air';
+        for(let i=0;i<steps;i++) {
+          contact=moveInPlaza(player.position,moveX/steps,vy*dt/steps,moveZ/steps,plaza.solids,
+            exploring?adventure!.floor:undefined,exploring?adventure!.solids:undefined);
+        }
+        if (exploring) {
+          const region=String(regionAt(player.position.x,player.position.z));
+          if(!explored.includes(region)) explored=[...explored,region];
+          nearPortal=portalAt(player.position.x,player.position.z);
+          if(contact!=='floor' || Math.abs(player.position.y-adventure!.floor(player.position.x,player.position.z))>2) nearPortal=-1;
+          if(nearPortal>=0 && !portals.includes(nearPortal)) {
+            portals=[...portals,nearPortal];
+            addF(player.position.x,player.position.y+3.2,player.position.z,'Portal aceso!', '#ffdb72',true);
+            if(nearPortal===1) {
+              pin=4;
+              narrateLumi('Você encontrou a Torre do Tempo! Toque no portal para voltar à cidade.');
+            }
+            lastPositionTime=-Infinity;
+          }
+          if(nearPortal===4 && portals.includes(1) && !returned) {returned=true;lastPositionTime=-Infinity;}
+        }
         grounded = contact === 'floor';
         if (contact !== 'air') vy = 0;
       } else {
@@ -564,7 +611,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       }
       if (grounded) {
         if (!wasGrounded) landing = 1;
-        jetUsed = false;
+        jetUsed = false; gliding=false;inp.cancelGlide=false;
         jetTime = 0;
       }
       if (plaza) {
@@ -581,7 +628,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       if (astronaut) {
         const speed = moving ? movementSpeed / 10 : 0;
         const gesture = punchAnimation > 0 ? punchSide * (punchAnimation / 0.22) : Math.max(0, (cds.s1 - 1.15) / 0.35);
-        astronaut.animate(dt, now, speed, grounded, thrust, vy > 0, landing, gesture);
+        astronaut.animate(dt, now, speed, grounded, thrust, vy > 0, landing, gesture, gliding);
       }
       if(pp){pp.legL.rotation.x=sw;pp.legR.rotation.x=-sw;pp.armL.rotation.x=-sw*0.8-(punchSide<0?punchAnimation*6:0);pp.armR.rotation.x=sw*0.8-(punchSide>0?punchAnimation*6:0);}
       if(player.userData.fire){const f=player.userData.fire;f.scale.y=1+Math.sin(now*9)*0.18;f.scale.x=1+Math.cos(now*7)*0.08;}
@@ -658,6 +705,16 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         camDesired.lerp(focusPosition, focusBlend);
         camLook.lerp(focusTarget, focusBlend);
       }
+      if (adventure && plaza && !talking && !celebrating) {
+        // Shorten the camera arm at terrain or solid scenery, including the tower walls.
+        const vx=camDesired.x-camLook.x,vyCam=camDesired.y-camLook.y,vz=camDesired.z-camLook.z;
+        for(let step=1;step<=16;step++) {
+          const t=step/16,x=camLook.x+vx*t,y=camLook.y+vyCam*t,z=camLook.z+vz*t;
+          const clips=adventure.floor(x,z)+0.22>y || [plaza.solids,adventure.solids].some(group=>
+            group.some(o=>y>o.bottom-0.15 && y<o.top+0.15 && (x-o.x)**2+(z-o.z)**2<(o.radius+0.22)**2));
+          if (clips) {camDesired.lerpVectors(camLook,camDesired,Math.max(0.06,(step-1)/16));break;}
+        }
+      }
       camera.position.copy(camDesired);
       camera.lookAt(camLook);
       sun.target.position.copy(player.position);sun.position.set(player.position.x+30,46,player.position.z+22);
@@ -674,7 +731,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       checkpoint();
       renderer.render(scene,camera);
       if (debug && timestamp>=reportAt) {
-        debugReport=display.report(plaza?'Praça do Farol':cz.name);
+        debugReport=display.report(exploring?regionNames[regionAt(player.position.x,player.position.z)]:plaza?'Praça do Farol':cz.name);
         reportAt=timestamp+700;
       }
       drawOverlay(now);
@@ -682,7 +739,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         hudRef.current={debugReport,hp:G.hp,maxHp:G.maxHp,mp:G.mp,maxMp:G.maxMp,level:G.level,exp:G.exp,expNeed:expNeed(G.level),zen:progress.current.coins,zoneName:cz.name,zoneColor:cz.color,mission:{text:m.text,progress:mp_,target:m.type==='zone'?1:m.target},cds:{...cds},ready:{s1:G.mp>=12,s2:G.mp>=24},inventory:[...G.inventory],equipped:{...G.equipped},bossActive:!!(boss&&boss.active),bossIdx:G.bossIdx};}
       if (plaza && hudRef.current) {
         hudRef.current.plaza = {
-          stage: plazaStage,
+          stage: plazaStage, x:player.position.x,z:player.position.z,nearPortal,gliding,airborne:!grounded,fuel:jetUsed?jetTime/0.55:1,
           talking,
           canTalk: grounded && Math.hypot(player.position.x - plaza.npc.x, player.position.z - plaza.npc.z) < 2.7,
         };
@@ -702,7 +759,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     window.addEventListener('pagehide',pause);
     const onResize=()=>{const w=mount.clientWidth,h=mount.clientHeight;sizeRef.current={w,h};camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);sizeOverlay();};
     window.addEventListener('resize',onResize);
-    return()=>{cancelAnimationFrame(raf);checkpoint(true);document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',pause);window.removeEventListener('resize',onResize);renderer.dispose();scene.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose();if((o as THREE.Mesh).geometry)(o as THREE.Mesh).geometry?.dispose?.();if((o as THREE.Mesh).material){const mm=(o as THREE.Mesh).material;(Array.isArray(mm)?mm:[mm]).forEach((x: any)=>{x.map?.dispose?.();x.dispose?.();})}});if(renderer.domElement.parentNode)renderer.domElement.parentNode.removeChild(renderer.domElement);};
+    return()=>{cancelAnimationFrame(raf);checkpoint(true);document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',pause);window.removeEventListener('resize',onResize);if(adventure){scene.remove(adventure.root);adventure.dispose();}renderer.dispose();scene.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose();if((o as THREE.Mesh).geometry)(o as THREE.Mesh).geometry?.dispose?.();if((o as THREE.Mesh).material){const mm=(o as THREE.Mesh).material;(Array.isArray(mm)?mm:[mm]).forEach((x: any)=>{x.map?.dispose?.();x.dispose?.();})}});if(renderer.domElement.parentNode)renderer.domElement.parentNode.removeChild(renderer.domElement);};
   },[clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,progress,onProgress]);
   return <div ref={mountRef} style={{position:'absolute',inset:0}}/>;
 }
@@ -849,7 +906,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     xp: profile.xp, coins: profile.coins, bossProgress: profile.bossProgress,
     missions:profile.missions, world:profile.world, currentZone:profile.currentZone,
   });
-  const inputRef=useRef({mx:0,my:0,lookDX:0,lookDY:0,looking:false,dismissedCelebration:profile.world.stage==="lit",jump:false,interact:false,continueDialogue:false,punches:0,skill1:false,skill2:false,equipItem:null as string|null,sellItem:null as string|null,summonBoss:false,keys:{} as Record<string,boolean>});
+  const inputRef=useRef({mapOpen:false,travel:false,pinRequest:null as number|null,cancelGlide:false,mx:0,my:0,lookDX:0,lookDY:0,looking:false,dismissedCelebration:profile.world.stage==="lit",jump:false,interact:false,continueDialogue:false,punches:0,skill1:false,skill2:false,equipItem:null as string|null,sellItem:null as string|null,summonBoss:false,keys:{} as Record<string,boolean>});
   const hudRef=useRef<any>(null),sizeRef=useRef({w:360,h:640}),overlayRef=useRef<HTMLCanvasElement>(null);
   const[hud,setHud]=useState<any>(null);const[showInv,setShowInv]=useState(false);
   const quality = profile.quality;
@@ -858,7 +915,8 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   const[showQ,setShowQ]=useState(false);
   const[plazaMode,setPlazaMode]=useState(clsId==='ostronauti' && profile.world.scene==='plaza');
   const [celebrationDismissed, setCelebrationDismissed] = useState(profile.world.stage==="lit");
-  const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; talking: boolean; canTalk: boolean } | undefined : undefined;
+  const [mapOpen,setMapOpen]=useState(false);
+  const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; x:number;z:number;nearPortal:number;gliding:boolean;airborne:boolean;fuel:number; talking: boolean; canTalk: boolean } | undefined : undefined;
   useEffect(()=>{
     const dn=(e: KeyboardEvent)=>{inputRef.current.keys[e.key.toLowerCase()]=true;if(e.key===' '){if(!e.repeat)inputRef.current.jump=true;e.preventDefault();}if(e.key.toLowerCase()==='j'&&!e.repeat&&!plazaMode)inputRef.current.punches++;if(e.key==='i'&&!plazaMode&&!e.repeat)setShowInv(v=>!v);};
     const up=(e: KeyboardEvent)=>{inputRef.current.keys[e.key.toLowerCase()]=false;};
@@ -876,16 +934,26 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     setShowInv(false);
     setShowQ(false);
     setCelebrationDismissed(progress.current.world.stage === "lit");
+    setMapOpen(false);inputRef.current.mapOpen=false;
     setPlazaMode(nextPlaza);
   }
 
+  const exploring = plazaHud?.stage==='lit' && !celebrating;
+  const {portals,pin,returned}=profile.world;
+  const from=plazaHud?.nearPortal ?? -1;
+  const dest=from===4 || (pin!==from && portals.includes(pin)) ? pin : 4;
+  const canTravel=exploring && from>=0 && dest!==from && portals.includes(dest);
   const c=CLASSES[clsId];
   return(<div className="game-play-screen" style={{position:'fixed',inset:0,overflow:'hidden',background:'#7bceef'}}>
     <Scene3D clsId={clsId} inputRef={inputRef} hudRef={hudRef} overlayRef={overlayRef} sizeRef={sizeRef} qualityRef={qualityRef} plazaMode={plazaMode} progress={progress} onProgress={onProgress}/>
     <canvas ref={overlayRef} style={{position:'absolute',inset:0,zIndex:2,pointerEvents:'none'}}/>
     {hud?.debugReport&&<output className="game-debug">{hud.debugReport}</output>}
-    {plazaMode ? <div className="plaza-goal"><strong>Praça do Farol</strong><div>{PLAZA_GOALS[plazaHud?.stage ?? 'arrival']}</div></div> : <HUD hud={hud} clsId={clsId}/>}
-    {!plazaHud?.talking&&!celebrating&&<Controls inputRef={inputRef} hud={hud} clsId={clsId} plazaMode={plazaMode}/>}
+    {plazaMode ? <div className="plaza-goal"><strong>{exploring?regionNames[regionAt(plazaHud.x,plazaHud.z)]:'Praça do Farol'}</strong><div>{exploring?<><GameIcon name={returned?'check':portals.includes(1)?'orbit':'clock'}/> {returned?'Explore o mapa':portals.includes(1)?'Volte pelo portal':'Siga as luzes até a torre'}</>:PLAZA_GOALS[plazaHud?.stage ?? 'arrival']}</div></div> : <HUD hud={hud} clsId={clsId}/>}
+    {exploring&&<AdventureMap x={plazaHud.x} z={plazaHud.z} visited={profile.world.explored} pin={pin} open={mapOpen}
+      onPin={id=>{inputRef.current.pinRequest=id;}} onOpen={value=>{Object.assign(inputRef.current,{mapOpen:value,keys:{},mx:0,my:0,lookDX:0,lookDY:0,jump:false});setMapOpen(value);}}/>}
+    {exploring && plazaHud.airborne && !mapOpen && <div className="adventure-flight"><GameIcon name={plazaHud.gliding?'wind':'rocket'}/><meter aria-label="Energia do jato" min={0} max={1} value={plazaHud.fuel}/></div>}
+    {canTravel&&!mapOpen&&<button className="plaza-talk" onClick={()=>{inputRef.current.travel=true;narrateLumi('Vamos para '+regionNames[dest]);}}><GameIcon name="orbit"/> {regionNames[dest]}</button>}
+    {!mapOpen&&!plazaHud?.talking&&!celebrating&&<Controls inputRef={inputRef} hud={hud} clsId={clsId} plazaMode={plazaMode}/>}
     {plazaHud?.canTalk&&!plazaHud.talking&&(plazaHud.stage==='arrival'||plazaHud.stage==='return')&&
       <button className="plaza-talk" onClick={()=>{inputRef.current.mx=0;inputRef.current.my=0;inputRef.current.interact=true;narrateLumi(dialogue);}}><GameIcon name="speech" size={22}/> Conversar</button>}
     {plazaHud?.talking&&<section className="plaza-dialogue" aria-label="Conversa com Lumi">
@@ -899,13 +967,12 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     </section>}
     {celebrating&&<section className="plaza-dialogue plaza-finish" aria-label="Missão concluída" role="status">
       <strong><GameIcon name="check"/> Missão concluída</strong>
-      <p>Lumi agradece! O farol voltou a brilhar. Você pode explorar a praça ou enfrentar um desafio na Arena.</p>
+      <p>As luzes mostram o caminho até a Torre do Tempo. Encontre o portal para voltar!</p>
       <div>
-        <button className="game-toolbar-button" onClick={()=>changeScene(false)}>Ir para a Arena</button>
         <button className="game-toolbar-button" onClick={()=>{
           inputRef.current.dismissedCelebration=true;
-          setCelebrationDismissed(true);
-        }}>Continuar explorando</button>
+          setCelebrationDismissed(true);narrateLumi("Siga as luzes até a Torre do Tempo! Na rampa, pule e toque de novo no foguete para planar.");
+        }}><GameIcon name="clock"/> Encontrar a torre</button>
       </div>
     </section>}
     {showInv&&<InventoryPanel hud={hud} inputRef={inputRef} onClose={()=>setShowInv(false)}/>}

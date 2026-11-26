@@ -102,20 +102,20 @@ export function buildOstronauti() {
 
   let stride = 0;
   let gait = 0;
-  function animate(dt: number, now: number, speed: number, grounded: boolean, thrust: boolean, rising: boolean, landing: number, gesture: number) {
+  function animate(dt: number, now: number, speed: number, grounded: boolean, thrust: boolean, rising: boolean, landing: number, gesture: number, gliding = false) {
     const blend = 1 - Math.exp(-dt * 14);
     const approach = (current: number, target: number) => THREE.MathUtils.lerp(current, target, blend);
     gait = approach(gait, grounded ? speed : 0);
     stride += dt * (5 + speed * 7) * gait;
     const bob = Math.abs(Math.sin(stride)) * gait * 0.065;
     suit.position.y = approach(suit.position.y, bob - landing * 0.17 + Math.sin(now * 3) * 0.014);
-    suit.rotation.x = approach(suit.rotation.x, thrust ? 0.23 : gait * 0.12 + landing * 0.3);
+    suit.rotation.x = approach(suit.rotation.x, gliding ? 0.38 : thrust ? 0.23 : gait * 0.12 + landing * 0.3);
     head.rotation.x = approach(head.rotation.x, -suit.rotation.x * 0.55);
     for (const { side, shoulder, elbow, wrist, fingers, hip, knee, ankle, exhaust } of limbs) {
       const step = Math.sin(stride) * side * gait;
       const reach = side === Math.sign(gesture) ? Math.abs(gesture) : 0;
       shoulder.rotation.x = approach(shoulder.rotation.x, (grounded ? -step * 0.55 : thrust ? 0.46 : rising ? -0.42 : -0.24) - reach * 1.35);
-      shoulder.rotation.z = approach(shoulder.rotation.z, side * (thrust ? 0.59 : grounded ? 0.10 : 0.39));
+      shoulder.rotation.z = approach(shoulder.rotation.z, side * (gliding ? 1.28 : thrust ? 0.59 : grounded ? 0.10 : 0.39));
       elbow.rotation.x = approach(elbow.rotation.x, thrust ? -0.38 : -0.2 - Math.abs(step) * 0.48 - reach * 0.34);
       wrist.rotation.x = approach(wrist.rotation.x, thrust ? 0.38 : reach * 0.2 - step * 0.15);
       fingers.rotation.x = approach(fingers.rotation.x, thrust || (!grounded && !rising) ? 0 : -0.5 - reach * 0.65 + Math.sin(now * 3) * 0.09);

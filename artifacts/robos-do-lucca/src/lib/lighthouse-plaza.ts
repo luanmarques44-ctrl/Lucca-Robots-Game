@@ -19,22 +19,22 @@ interface Solid {
 const PLAYER_RADIUS = 0.43;
 const PLAYER_HEIGHT = 2.7;
 
-export function moveInPlaza(position: THREE.Vector3, dx: number, dy: number, dz: number, solids: readonly Solid[]) {
+export function moveInPlaza(position: THREE.Vector3, dx: number, dy: number, dz: number, solids: readonly Solid[], ground?: (x:number,z:number)=>number, extra:readonly Solid[] = []) {
   const overlaps = (solid: Solid, x: number, z: number, padding: number) =>
     Math.hypot(x - solid.x, z - solid.z) < solid.radius + padding;
-  const blocked = (x: number, z: number) => solids.some(solid =>
+  const blocked = (x: number, z: number) => [solids,extra].some(group=>group.some(solid =>
     position.y < solid.top - 0.001 && position.y + PLAYER_HEIGHT > solid.bottom &&
-    overlaps(solid, x, z, PLAYER_RADIUS));
+    overlaps(solid, x, z, PLAYER_RADIUS)));
 
-  const x = THREE.MathUtils.clamp(position.x + dx, -8, 8);
-  const z = THREE.MathUtils.clamp(position.z + dz, -11.4, 15);
+  const x = THREE.MathUtils.clamp(position.x + dx, ground?-448:-8, ground?448:8);
+  const z = THREE.MathUtils.clamp(position.z + dz, ground?-448:-11.4, ground?448:15);
   if (!blocked(x, position.z)) position.x = x;
   if (!blocked(position.x, z)) position.z = z;
 
   const nextY = position.y + dy;
   if (dy <= 0) {
-    let floor = 0;
-    for (const solid of solids) {
+    let floor = ground?.(position.x,position.z) ?? 0;
+    for (const group of [solids,extra]) for (const solid of group) {
       if (position.y >= solid.top - 0.001 && nextY <= solid.top &&
         overlaps(solid, position.x, position.z, PLAYER_RADIUS)) {
         floor = Math.max(floor, solid.top);
@@ -46,7 +46,7 @@ export function moveInPlaza(position: THREE.Vector3, dx: number, dy: number, dz:
     }
   } else {
     let ceiling = Infinity;
-    for (const solid of solids) {
+    for (const group of [solids,extra]) for (const solid of group) {
       if (position.y + PLAYER_HEIGHT <= solid.bottom && nextY + PLAYER_HEIGHT >= solid.bottom &&
         overlaps(solid, position.x, position.z, PLAYER_RADIUS)) {
         ceiling = Math.min(ceiling, solid.bottom - PLAYER_HEIGHT);
@@ -89,7 +89,7 @@ export function buildLighthousePlaza() {
     return mesh(cylinder, material, x, bottom + height / 2, z, radius, height, radius);
   }
 
-  mesh(cube, lawn, 0, -0.27, 0, 160, 0.5, 160);
+  mesh(cube, lawn, 0, -0.27, 0, 28, 0.5, 34);
   mesh(cylinder, stone, 0, -0.15, 0, 13, 0.3, 17);
   for (const radius of [6.6, 9, 11.7]) {
     const trim = mesh(new THREE.RingGeometry(radius - 0.032, radius, 64), inset, 0, 0.003, 0, 1, 1.3, 1);
@@ -99,6 +99,7 @@ export function buildLighthousePlaza() {
     for (let i = 0; i < 6; i++) {
       const x = side * (14 + i * 4.2), z = -24 - (i % 3) * 6;
       const height = 8 + ((i * 11 + 4) % 15);
+      solids.push({x,z,radius:1.95,bottom:0,top:height+0.5});
       mesh(cube, metal, x, height * 0.5, z, 3, height, 2.7);
       mesh(cube, inset, x - side * 1.16, height * 0.54, z + 1.35, 0.18, height * 0.83, 0.18);
       mesh(cube, leaf, x, height + 0.25, z, 3, 0.5, 2.65);

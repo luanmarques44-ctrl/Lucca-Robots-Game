@@ -1,0 +1,35 @@
+.adventure-mini {
+  position:absolute; z-index:5; left:max(12px,env(safe-area-inset-left)); top:119px;
+  width:64px; height:64px; border-radius:15px; overflow:hidden; padding:3px;
+  background:#113143; border:1px solid #83cfce; box-shadow:0 3px 8px #041c2555;
+  touch-action:manipulation; cursor:pointer;
+}
+.adventure-mini svg, .adventure-chart>svg {display:block; width:100%; height:100%; border-radius:inherit;}
+.game-play-screen:has(.game-debug) .adventure-mini {left:max(172px,env(safe-area-inset-left));}
+.adventure-atlas[open] {
+  position:fixed; inset:0; margin:auto; width:fit-content; height:fit-content; max-width:94vw; max-height:96dvh;
+  color:#f0fff8; background:#112c3d; border:2px solid #66bebf; border-radius:18px; padding:8px;
+  font:600 16px/1.2 system-ui,sans-serif; overscroll-behavior:contain;
+}
+.adventure-atlas::backdrop {background:#061724cf;}
+.adventure-atlas-inner {display:flex; align-items:stretch; gap:12px;}
+.adventure-chart {
+  align-self:center; position:relative; width:min(78dvh,57vw,480px); aspect-ratio:1;
+  border-radius:10px; overflow:hidden; background:#263b46;
+}
+.adventure-targets {position:absolute; inset:0; display:grid; grid-template:repeat(3,1fr)/repeat(3,1fr);}
+.adventure-targets button {padding:0; background:transparent; border:0; touch-action:manipulation; cursor:pointer;}
+.adventure-targets button:focus-visible {outline:3px solid #ffe27d; outline-offset:-4px; border-radius:10px;}
+.adventure-map-key {position:relative; flex:1; width:min(28vw,195px); padding:6px; display:flex; flex-direction:column; justify-content:center; gap:9px;}
+.adventure-map-key h2 {margin:0; color:#b3f2e9; font-size:clamp(17px,4dvh,25px);}
+.adventure-map-key p {margin:0; display:flex; align-items:center; gap:6px; font-size:14px;}
+.adventure-player-dot {flex:none; width:12px; height:12px; border-radius:50%; background:#20e0d8; border:2px solid white;}
+.adventure-close,.adventure-back {min-height:64px; border:1px solid #4b939d; border-radius:12px; background:#164755; color:white; font:inherit; cursor:pointer;}
+.adventure-close {align-self:flex-end; width:64px; padding:16px;}
+.adventure-close svg,.adventure-destination svg {display:block; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round;}
+.adventure-destination {display:grid; grid-template-columns:32px 1fr; align-items:center; column-gap:6px; color:#ffdf87;}
+.adventure-destination small {grid-column:1/-1; font-size:13px;}
+.adventure-destination svg {width:32px;}
+.adventure-back {background:#195950;}
+@media (max-height:345px) { .adventure-mini {left:max(164px,env(safe-area-inset-left)); top:100px;} }
+@media (orientation:portrait) { .adventure-chart {width:min(58vw,60dvh);} .adventure-atlas-inner {gap:4px;} }
