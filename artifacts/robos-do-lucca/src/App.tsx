@@ -1,5 +1,5 @@
-import { buildCabecaDura, hardheadDamage, hardheadShield } from './lib/cabeca-dura';
-import { buildLancaChamas } from './lib/lanca-chamas';
+import { robotModels } from './lib/robots';
+import { hardheadDamage, hardheadShield } from './lib/cabeca-dura';
 import {buildLairMarkers,lairs,regionalGuides,regionalEncounter,retreatRadius} from './lib/regional-bosses';
 import port from './data/port-quest.json';
 import {buildPortQuest,crossesFlightRing} from './lib/port-quest';
@@ -18,7 +18,6 @@ import { ProgressSettings } from './components/ProgressSettings';
 import cityArtwork from './assets/IMG_4581_1780875254934.webp';
 import { GameIcon, type IconName } from './components/GameIcon';
 import { buildLighthousePlaza, moveInPlaza, PLAZA_GOALS, type PlazaStage } from './lib/lighthouse-plaza';
-import { buildOstronauti } from './lib/ostronauti';
 import { useState, useRef, useEffect, useCallback } from "react";
 import * as THREE from "three";
 import { CHARACTER_DATA, MENU_CHAR_ORDER } from './data/characters';
@@ -106,64 +105,6 @@ const TO=(r: number,t: number,rs=8,ts=16)=>new THREE.TorusGeometry(r,t,rs,ts);
 function MK(geo: THREE.BufferGeometry,mat: THREE.Material,px: number,py: number,pz: number,rx=0,ry=0,rz=0){const m=new THREE.Mesh(geo,mat);m.position.set(px,py,pz);m.rotation.set(rx,ry,rz);m.castShadow=true;return m;}
 function GRP(px=0,py=0,pz=0){const g=new THREE.Group();g.position.set(px,py,pz);return g;}
 
-function buildEspinhoso(){
-  const g=new THREE.Group();
-  const grn=MAT(0x2a8833,{shin:50}),yel=MAT(0xd4a817,{shin:60}),red_=MAT(0xcc2200),spk=GMAT(0x55ffdd),eye=GMAT(0xff3322),dk=MAT(0x111111,{shin:80});
-  g.add(MK(B(1.3,1.0,0.82),grn,0,1.35,0));g.add(MK(B(1.36,0.28,0.88),yel,0,1.9,0));g.add(MK(B(1.36,0.28,0.88),red_,0,0.88,0));
-  g.add(MK(B(0.88,0.34,0.06),dk,0,1.35,0.44));for(let i=-2;i<=2;i++)g.add(MK(B(0.05,0.28,0.04),MAT(0x444444),i*0.16,1.35,0.47));
-  g.add(MK(SP(0.11,8,8),eye,-0.28,1.52,0.44));g.add(MK(SP(0.11,8,8),eye,0.28,1.52,0.44));
-  const head=GRP(0,2.08,0);g.add(head);head.add(MK(B(1.22,0.58,0.78),grn,0,0,0));
-  for(let i=0;i<7;i++){const sx=(i<5?(i-2)*0.22:(i===5?-0.33:0.33));head.add(MK(CN(0.1,0.62,6),spk,sx,0.56,0));}
-  for(const s of[-1,1])for(let j=0;j<3;j++){const sv=MK(CN(0.085,0.5,6),spk,s*0.66,0.18-j*0.2,0);sv.rotation.z=-s*Math.PI/2.4;head.add(sv);}
-  const armL=GRP(-0.88,1.78,0);g.add(armL);armL.add(MK(B(0.34,0.68,0.34),grn,0,-0.34,0));armL.add(MK(B(0.42,0.28,0.42),yel,0,-0.74,0));
-  const armR=GRP(0.88,1.78,0);g.add(armR);armR.add(MK(B(0.34,0.68,0.34),grn,0,-0.34,0));armR.add(MK(B(0.42,0.28,0.42),yel,0,-0.74,0));
-  const legL=GRP(-0.36,0.8,0);g.add(legL);legL.add(MK(CY(0.26,0.3,0.82,12),dk,0,-0.41,0));legL.add(MK(CY(0.13,0.13,0.84,8),MAT(0x777777),0,-0.41,0));
-  const legR=GRP(0.36,0.8,0);g.add(legR);legR.add(MK(CY(0.26,0.3,0.82,12),dk,0,-0.41,0));legR.add(MK(CY(0.13,0.13,0.84,8),MAT(0x777777),0,-0.41,0));
-  g.userData={parts:{head,armL,armR,legL,legR},bodyMat:grn};return g;
-}
-function buildSenhorTempo(){
-  const g=new THREE.Group();
-  const sil=MAT(0xc2d2e2,{shin:90,spec:0x888888}),blu=MAT(0x1a3a8a),gld=MAT(0xe4b427,{shin:100,spec:0xaaaaaa}),glw=GMAT(0x55ff99);
-  g.add(MK(B(0.58,1.05,0.42),sil,0,1.52,0));g.add(MK(CY(0.22,1.32,2.3,16),blu,0,0.82,0));
-  const armL=GRP(-0.62,2.02,0);g.add(armL);armL.add(MK(CY(0.12,0.12,0.82,8),sil,0,-0.41,0));armL.add(MK(SP(0.14,8,8),sil,0,-0.86,0));
-  const armR=GRP(0.62,2.02,0);g.add(armR);armR.add(MK(CY(0.12,0.12,0.82,8),sil,0,-0.41,0));armR.add(MK(SP(0.14,8,8),sil,0,-0.86,0));
-  const legL=GRP(-0.16,0.9,0);g.add(legL);legL.add(MK(CY(0.11,0.11,0.9,8),sil,0,-0.45,0));legL.add(MK(B(0.22,0.1,0.36),MAT(0x111122),0,-0.95,0.05));
-  const legR=GRP(0.16,0.9,0);g.add(legR);legR.add(MK(CY(0.11,0.11,0.9,8),sil,0,-0.45,0));legR.add(MK(B(0.22,0.1,0.36),MAT(0x111122),0,-0.95,0.05));
-  const head=GRP(0,2.48,0);g.add(head);head.add(MK(SP(0.3,14,14),sil,0,0,0));
-  head.add(MK(SP(0.09,8,8),glw,-0.13,0.05,0.27));head.add(MK(SP(0.09,8,8),glw,0.13,0.05,0.27));
-  head.add(MK(CY(0.0,0.38,1.45,16),blu,0,0.98,0));head.add(MK(CY(0.56,0.6,0.07,16),MAT(0x2244aa),0,0.3,0));
-  for(let i=0;i<4;i++){const a=(i/4)*Math.PI*2;head.add(MK(CY(0.065,0.065,0.03,8),gld,Math.sin(a)*0.24,0.65+Math.abs(Math.sin(a))*0.18,Math.cos(a)*0.24));}
-  g.add(MK(CY(0.11,0.11,0.04,16),gld,0,1.75,0.22));
-  g.userData={parts:{head,armL,armR,legL,legR},bodyMat:sil};return g;
-}
-function buildMartelaca(){
-  const g=new THREE.Group();
-  const yl=MAT(0xf5d020,{shin:70}),blu=MAT(0x2255cc),rd=MAT(0xcc2222),spr=MAT(0xbbbbbb,{shin:110,spec:0xaaaaaa});
-  const mkS=(p: THREE.Group,n: number,gap: number,r: number)=>{for(let i=0;i<n;i++){const rg=new THREE.Mesh(TO(r,0.048,6,12),spr);rg.rotation.x=Math.PI/2;rg.position.y=-i*gap;rg.castShadow=true;p.add(rg);}};
-  const head=GRP(0,2.32,0);g.add(head);head.add(MK(SP(0.38,14,14),yl,0,0,0));
-  head.add(MK(CY(0.055,0.055,0.3,6),MAT(0x888888),0,0.36,0));head.add(MK(SP(0.07,6,6),GMAT(0x44aaff),0,0.55,0));
-  head.add(MK(B(0.52,0.22,0.05),GMAT(0x3399ff),0,0.02,0.36));
-  g.add(MK(B(0.7,0.9,0.52),blu,0,1.55,0));g.add(MK(B(0.55,0.3,0.46),rd,0,1.1,0));g.add(MK(B(0.36,0.24,0.06),GMAT(0xffd700),0,1.66,0.27));
-  const armL=GRP(-0.62,2.02,0);g.add(armL);mkS(armL,6,0.132,0.21);armL.add(MK(B(0.18,0.62,0.52),MAT(0x5599dd),0,-0.86,0));
-  const armR=GRP(0.62,2.02,0);g.add(armR);mkS(armR,6,0.132,0.21);armR.add(MK(B(0.18,0.62,0.52),MAT(0x5599dd),0,-0.86,0));
-  const legL=GRP(-0.22,0.9,0);g.add(legL);mkS(legL,7,0.118,0.19);legL.add(MK(B(0.36,0.18,0.5),rd,0,-0.88,0.05));
-  const legR=GRP(0.22,0.9,0);g.add(legR);mkS(legR,7,0.118,0.19);legR.add(MK(B(0.36,0.18,0.5),rd,0,-0.88,0.05));
-  g.userData={parts:{head,armL,armR,legL,legR},bodyMat:blu};return g;
-}
-function buildMagico(){
-  const g=new THREE.Group();
-  const prp=MAT(0x7722aa),sil=MAT(0xb6bece,{shin:90,spec:0x888888}),cyn=GMAT(0x55ddff),dkp=MAT(0x2a0044);
-  g.add(MK(B(0.62,1.1,0.44),sil,0,1.5,0));g.add(MK(CY(0.24,1.38,2.4,16),prp,0,0.8,0));g.add(MK(B(0.14,0.14,0.06),cyn,0,1.7,0.23));
-  const armL=GRP(-0.62,2.04,0);g.add(armL);armL.add(MK(CY(0.12,0.12,0.82,8),sil,0,-0.41,0));armL.add(MK(SP(0.16,8,8),prp,0,-0.86,0));
-  const armR=GRP(0.62,2.04,0);g.add(armR);armR.add(MK(CY(0.12,0.12,0.82,8),sil,0,-0.41,0));armR.add(MK(SP(0.16,8,8),prp,0,-0.86,0));
-  const legL=GRP(-0.18,0.9,0);g.add(legL);legL.add(MK(CY(0.13,0.13,0.9,8),sil,0,-0.45,0));legL.add(MK(B(0.26,0.14,0.42),dkp,0,-0.95,0.05));
-  const legR=GRP(0.18,0.9,0);g.add(legR);legR.add(MK(CY(0.13,0.13,0.9,8),sil,0,-0.45,0));legR.add(MK(B(0.26,0.14,0.42),dkp,0,-0.95,0.05));
-  const head=GRP(0,2.46,0);g.add(head);head.add(MK(SP(0.3,14,14),sil,0,-0.02,0));
-  const hood=MK(SP(0.38,14,14),prp,0,0.04,0);hood.scale.set(1,1.12,0.9);head.add(hood);head.add(MK(CN(0.32,0.26,16),prp,0,0.32,0));
-  head.add(MK(SP(0.09,8,8),cyn,-0.12,0.04,0.28));head.add(MK(SP(0.09,8,8),cyn,0.12,0.04,0.28));
-  const orbit=GRP(0,-0.4,0);g.add(orbit);for(let r=0.5;r<1.8;r+=0.55){const ring=new THREE.Mesh(TO(r,0.03,8,20),GMAT(0xaa55ff,{transparent:true,opacity:0.6}));ring.rotation.x=Math.PI/2;orbit.add(ring);}
-  g.userData={parts:{head,armL,armR,legL,legR},bodyMat:sil,orbit};return g;
-}
 function buildSimpleEnemy(color: number){
   const g=new THREE.Group();
   const bm=MAT(color,{emissive:0xff0000,emissiveIntensity:0,shin:40}),dk=MAT(0x111111),eym=GMAT(0xff4422);
@@ -176,11 +117,6 @@ function buildSimpleEnemy(color: number){
   const legR=GRP(0.26,0.95,0);g.add(legR);legR.add(MK(B(0.3,0.9,0.3),dk,0,-0.45,0));legR.add(MK(B(0.36,0.18,0.5),MAT(0x222233),0,-0.95,0.07));
   g.userData={parts:{head,armL,armR,legL,legR},bodyMat:bm};return g;
 }
-function buildPlayerRobot(id: ClassId){
-  const map: Record<string,(()=>THREE.Group)>={espinhoso:buildEspinhoso,senhorTempo:buildSenhorTempo,ostronauti:()=>buildOstronauti().root,martelaca:buildMartelaca,lancaChamas:()=>buildLancaChamas().root,cabecaDura:()=>buildCabecaDura().root};
-  return(map[id]||buildMagico)();
-}
-
 function buildDragon(){
   const g=new THREE.Group();const grn=MAT(0x2e9a3a,{shin:70}),drk=MAT(0x186022),red_=GMAT(0xff5522),eye=GMAT(0xffcc22);
   const segs=[];for(let i=0;i<6;i++){const s=new THREE.Mesh(SP(0.9-i*0.08,10,10),i%2?drk:grn);s.position.set(Math.sin(i*0.7)*1.2,2.2+Math.sin(i*0.9)*0.5,-i*1.1);s.castShadow=true;g.add(s);segs.push(s);}
@@ -347,11 +283,11 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     if (plaza) {
       scene.add(plaza.root);
     }
-    const astronaut = clsId === 'ostronauti' ? buildOstronauti() : null;
+    const astronaut=clsId==='ostronauti', defender=clsId==='cabecaDura';
+    const model=robotModels[clsId]();
     let jetTime = 0, jetUsed = false, landing = 0;
-    const fireRobot=clsId==='lancaChamas'?buildLancaChamas():null;
-    const defender=clsId==='cabecaDura'?buildCabecaDura():null;
-    const player=astronaut?.root ?? fireRobot?.root ?? defender?.root ?? buildPlayerRobot(clsId);const restored = saved.world[sceneKey];
+    const player=model.root;
+    const restored=saved.world[sceneKey];
     player.position.set(restored.x, restored.y, restored.z);
     if (!plaza && obstacles.some(o=>Math.hypot(player.position.x-o.x,player.position.z-o.z)<o.r+0.72)) player.position.set(0,0,14);
     player.rotation.y=Math.PI;scene.add(player);
@@ -443,7 +379,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     let punchAnimation = 0;
     let shieldSeconds = 0;
     let punchSide = 1;
-    let cameraYaw=0,viewYaw=0,followDelay=0,needsFollow=false,focusBlend=0,pitch=0.3,vy=0,grounded=true,animT=0,frameN=0;
+    let cameraYaw=0,viewYaw=0,followDelay=0,needsFollow=false,focusBlend=0,pitch=0.3,vy=0,grounded=true,frameN=0;
     const clock={elapsedTime:0},tmp=new THREE.Vector3(),camDesired=new THREE.Vector3(),camLook=new THREE.Vector3(),camAnchor=player.position.clone(),focusPosition=new THREE.Vector3(),focusTarget=new THREE.Vector3();
     const lerpA=(a: number,b: number,t: number)=>{let d=((b-a+Math.PI)%(Math.PI*2))-Math.PI;if(d<-Math.PI)d+=Math.PI*2;return a+d*t;};
     const addF=(wx: number,wy: number,wz: number,txt: string,col: string,crit: boolean)=>{floaters.push({wx,wy,wz,born:clock.elapsedTime,text:txt,color:col,crit});if(floaters.length>28)floaters.shift();};
@@ -609,7 +545,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       pitch = Math.max(0.06, Math.min(0.92, pitch));
       const up=-my2,ri=mx2,fwd={x:-Math.sin(viewYaw),z:-Math.cos(viewYaw)},rgt={x:Math.cos(viewYaw),z:-Math.sin(viewYaw)};
       let dx=fwd.x*up+rgt.x*ri,dz=fwd.z*up+rgt.z*ri;const len=Math.hypot(dx,dz),moving=activeSteering;
-      const running = keys['shift'] || (astronaut !== null && Math.hypot(inp.mx, inp.my) > 0.84);
+      const running = keys['shift'] || ((astronaut || (clsId==='espinhoso' && !boss)) && Math.hypot(inp.mx, inp.my) > 0.84);
       const movementSpeed = gliding ? 14 : astronaut && !running ? 6.4 * THREE.MathUtils.clamp(len, 0, 1) : running ? 10 : 6.4;
       if (moving) {
         dx /= len;
@@ -714,19 +650,11 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       }
       const cz=getZoneAt(player.position.x,player.position.z);
       if(!plaza && cz.id!==G.zoneId){G.zoneId=cz.id;G.visitedZones.add(cz.id);addF(player.position.x,3.4,player.position.z,cz.name,cz.color,false);(scene.fog as THREE.FogExp2).color.setHex(cz.fog);hemi.color.setHex(cz.amb);checkMission();}
-      animT+=dt*(moving?1:0);const sw=Math.sin(animT*11)*(moving?0.6:0),pp=player.userData.parts;
-      if (astronaut) {
-        const speed = moving ? movementSpeed / 10 : 0;
-        const gesture = punchAnimation > 0 ? punchSide * (punchAnimation / 0.22) : Math.max(0, (cds.s1 - 1.15) / 0.35);
-        astronaut.animate(dt, now, speed, grounded, thrust, vy > 0, landing, gesture, gliding);
-      }
-      fireRobot?.animate(dt,now,moving?movementSpeed/10:0,grounded,landing,
-        punchSide*punchAnimation/0.22,Math.max(0,(cds.s1-1.1)/0.4,(cds.s2-3.7)/0.5));
-      defender?.animate(dt,now,moving?movementSpeed/10:0,grounded,landing,
-        punchSide*punchAnimation/0.22,shieldSeconds);
-      if(pp){pp.legL.rotation.x=sw;pp.legR.rotation.x=-sw;pp.armL.rotation.x=-sw*0.8-(punchSide<0?punchAnimation*6:0);pp.armR.rotation.x=sw*0.8-(punchSide>0?punchAnimation*6:0);}
-      if(player.userData.fire){const f=player.userData.fire;f.scale.y=1+Math.sin(now*9)*0.18;f.scale.x=1+Math.cos(now*7)*0.08;}
-      if(player.userData.orbit)player.userData.orbit.rotation.y+=dt*1.5;
+      model.animate({dt,time:now,speed:moving ? movementSpeed/10 : 0,grounded,landing,
+        punch:punchSide*punchAnimation/0.22,special:Math.max(0,(cds.s1-1.15)/0.35,(cds.s2-3.75)/0.45),
+        shieldSeconds,thrust,rising:vy>0,gliding,
+        driving:clsId==='espinhoso' && exploring && moving && running && grounded && !boss});
+
       for(const e of enemies){
         if(!e.alive){if(now>=e.respawnAt){e.hp=e.maxHp;e.alive=true;e.g.visible=true;let ex2,ez2;do{ex2=Math.random()*110-55;ez2=Math.random()*110-55;}while(Math.hypot(ex2-player.position.x,ez2-player.position.z)<18);e.g.position.set(ex2,0,ez2);}continue;}
         if(e.flash>0){e.flash=Math.max(0,e.flash-dt*4);e.bodyMat.emissiveIntensity=e.flash*0.9;}
