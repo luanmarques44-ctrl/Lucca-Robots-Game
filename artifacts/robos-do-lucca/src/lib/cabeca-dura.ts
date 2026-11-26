@@ -1,6 +1,5 @@
 import {sculptHead,sculptPaint} from './robots/head-sculpts';
 import * as THREE from 'three';
-import {maskSurface} from './robots/face';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { batchRigidPieces } from './static-meshes';
 
@@ -63,10 +62,6 @@ export function buildCabecaDura() {
   place(head,sculptHead('cabecaDura'),sculptPaint(silver),0,0,0).castShadow=true;
   plate(head,navy,.156,.103,.051,0,-.20,-.371);
   for (const x of [-.048,0,.048])plate(head,dark,.017,.058,.017,x,-.20,-.401);
-  place(head,maskSurface([
-    [-.344,.246,.31],[-.278,.360,.374],[-.161,.405,.442],
-    [-.043,.430,.461],[.086,.408,.456],[.162,.366,.419],[.222,.287,.389],
-  ]),silver,0,0,0);
   const stripe=new THREE.SphereGeometry(1,12,10,Math.PI*0.37,Math.PI*0.26,0,1.12);
   const crest=place(head,stripe,blue,0,0,0);
   crest.scale.set(0.569,0.50,0.472);
@@ -77,19 +72,19 @@ export function buildCabecaDura() {
     axle(head,copper,0.111,0.030,side*0.627,0,0).rotation.z=Math.PI/2;
     axle(head,dark,0.025,0.25,side*0.285,0.448,-0.063).rotation.z=side*-0.37;
     orb(head,dark,side*0.33,0.563,-0.063,0.047,0.047,0.047);
-    orb(head,white,side*0.183,0.015,0.451,0.103,0.113,0.043);
-    orb(head,iris,side*0.173,0.024,0.490,0.058,0.077,0.021);
-    orb(head,white,side*0.173-0.015,0.059,0.504,0.017,0.02,0.008);
-    plate(head,dark,0.200,0.057,0.068,side*0.18,0.131,0.452).rotation.z=side*0.35;
+    orb(head,white,side*0.183,0.015,0.436,0.103,0.113,0.043);
+    orb(head,iris,side*0.173,0.024,0.471,0.058,0.077,0.021);
+    orb(head,white,side*0.173-0.015,0.059,0.481,0.017,0.02,0.008);
+    plate(head,dark,0.200,0.057,0.068,side*0.18,0.131,0.426).rotation.z=side*0.35;
   }
   const smile=new THREE.Shape();
   smile.moveTo(-0.14,0);smile.quadraticCurveTo(0,-0.061,0.14,0.007);
   smile.quadraticCurveTo(0.10,-0.127,0,-0.135);smile.quadraticCurveTo(-0.105,-0.123,-0.14,0);
-  place(head,new THREE.ShapeGeometry(smile,10),dark,0,-0.139,0.479);
+  place(head,new THREE.ShapeGeometry(smile,10),dark,0,-0.139,0.436);
   const teeth=new THREE.Shape();
   teeth.moveTo(-0.113,-0.016);teeth.quadraticCurveTo(0,-0.054,0.113,-0.010);
   teeth.quadraticCurveTo(0.061,-0.080,0,-0.081);teeth.quadraticCurveTo(-0.066,-0.080,-0.113,-0.016);
-  place(head,new THREE.ShapeGeometry(teeth,10),white,0,-0.139,0.482);
+  place(head,new THREE.ShapeGeometry(teeth,10),white,0,-0.139,0.439);
 
   const limbs=[-1,1].map(side=>{
     const shoulder=joint(body,side*0.53,1.85);
