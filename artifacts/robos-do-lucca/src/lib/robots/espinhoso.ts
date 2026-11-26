@@ -1,3 +1,4 @@
+import {sculptHead,sculptPaint} from './head-sculpts';
 import * as THREE from 'three';
 import {eyeAperture} from './face';
 import { glow, makeRig, metal } from './rig';
@@ -43,7 +44,9 @@ export function buildEspinhoso(){
     plate(body,green,.23,.54,.11,side*.34,1.67,-.38).rotation.z=side*.22;
     spike(body,side*.48,1.93,-.36,.46,side*-.54,-.37);
   }
-  plate(head,green,.79,.46,.53,0,.065);
+  mesh(head,sculptHead('espinhoso'),sculptPaint(green));
+  plate(head,deep,.337,.146,.041,0,.023,-.242);
+  plate(head,gold,.21,.030,.032,0,.063,-.271);
   plate(head,steel,.70,.231,.058,0,.063,.267);
   plate(head,rubber,.66,.189,.066,0,.063,.303);
   for(const side of [-1,1]){

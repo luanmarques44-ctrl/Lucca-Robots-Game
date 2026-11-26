@@ -491,3 +491,7 @@ img {
 }
 .robot-portrait-canvas {position:absolute;inset:0;width:100% !important;height:100% !important;}
 .robot-portrait-pane p {padding:14px;}
+
+.robot-portrait-angles {display:flex; justify-content:center; flex-wrap:wrap; gap:4px;}
+.robot-portrait-angles .game-toolbar-button {min-width:64px;min-height:48px;}
+.robot-portrait-angles [aria-pressed="true"] {background:#176477;border-color:#92e4da;}

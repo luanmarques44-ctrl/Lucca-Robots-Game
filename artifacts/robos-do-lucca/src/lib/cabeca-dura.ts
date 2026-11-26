@@ -1,3 +1,4 @@
+import {sculptHead,sculptPaint} from './robots/head-sculpts';
 import * as THREE from 'three';
 import {maskSurface} from './robots/face';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -59,7 +60,9 @@ export function buildCabecaDura() {
   axle(body,cyan,0.20,0.037,0,2.10,0);
 
   const head=joint(body,0,2.46);
-  orb(head,silver,0,0,0,0.56,0.49,0.46);
+  place(head,sculptHead('cabecaDura'),sculptPaint(silver),0,0,0).castShadow=true;
+  plate(head,navy,.156,.103,.051,0,-.20,-.371);
+  for (const x of [-.048,0,.048])plate(head,dark,.017,.058,.017,x,-.20,-.401);
   place(head,maskSurface([
     [-.344,.246,.31],[-.278,.360,.374],[-.161,.405,.442],
     [-.043,.430,.461],[.086,.408,.456],[.162,.366,.419],[.222,.287,.389],

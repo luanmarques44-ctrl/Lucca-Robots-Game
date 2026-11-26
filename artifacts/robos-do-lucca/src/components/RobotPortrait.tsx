@@ -13,7 +13,7 @@ const focus:Record<ClassId,[height:number,span:number]>={
 export function RobotPortrait({id}:{id:ClassId}){
   const mount=useRef<HTMLDivElement>(null);
   const rotate=useRef<(angle:number)=>void>(()=>{});
-  const [side,setSide]=useState(false);
+  const [angleIndex,setAngleIndex]=useState(0);
   const [unavailable,setUnavailable]=useState(false);
   const record=CHARACTER_DATA[id];
   useEffect(()=>{
@@ -57,7 +57,10 @@ export function RobotPortrait({id}:{id:ClassId}){
         for(const material of Array.isArray(object.material)?object.material:[object.material])materials.add(material);
       });
       geometries.forEach(geometry=>geometry.dispose());
-      materials.forEach(material=>material.dispose());
+      materials.forEach(material=>{
+        if(material instanceof THREE.MeshStandardMaterial)material.map?.dispose();
+        material.dispose();
+      });
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();
@@ -68,8 +71,11 @@ export function RobotPortrait({id}:{id:ClassId}){
     <div ref={mount} className="robot-portrait-pane" role="img" aria-label={'Rosto 3D de '+record.name}>
       {unavailable&&<p role="status">Visualização 3D indisponível.</p>}
     </div>
-    {!unavailable&&<button className="game-toolbar-button" onClick={()=>{
-      setSide(!side);rotate.current(side?0:.64);
-    }}>{side?'Ver de frente':'Ver de lado'}</button>}
+    {!unavailable&&<div className="robot-portrait-angles" aria-label="Ângulo do modelo">
+      {['Frente','Perfil','Costas'].map((label,index)=><button key={label} className="game-toolbar-button"
+        aria-pressed={angleIndex===index} onClick={()=>{setAngleIndex(index);rotate.current(index*Math.PI/2);}}>
+        {label}
+      </button>)}
+    </div>}
   </div>;
 }

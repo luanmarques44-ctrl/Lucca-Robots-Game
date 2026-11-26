@@ -1,3 +1,4 @@
+import {sculptHead,sculptPaint} from './head-sculpts';
 import * as THREE from 'three';
 import { glow, makeRig, metal } from './rig';
 
@@ -33,7 +34,9 @@ export function buildMartelaca(){
     mesh(body,new THREE.TubeGeometry(hose,8,.025,6,false),red);
     plate(body,lit,.055,.082,.025,side*.182,1.78,-.563);
   }
-  plate(head,gold,.83,.68,.69,0,.08);
+  mesh(head,sculptHead('martelaca'),sculptPaint(gold));
+  plate(head,blue,.17,.19,.035,0,.218,-.329).rotation.x=.36;
+  for(const y of [.078,.04,.002])plate(head,navy,.148,.013,.015,0,y,-.353);
   plate(head,navy,.67,.49,.061,0,.048,.348);
   plate(head,steel,.59,.42,.051,0,.048,.392);
   plate(head,red,.18,.102,.33,0,.39,.099);

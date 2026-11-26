@@ -1,3 +1,4 @@
+import {sculptHead,sculptPaint} from './head-sculpts';
 import * as THREE from 'three';
 import {eyeAperture,maskSurface} from './face';
 import { glow, makeRig, metal } from './rig';
@@ -76,19 +77,19 @@ export function buildConjurador(temporal:boolean){
   if(!temporal)orb(body,energy,.095,.095,.017,0,1.94,.357);
   const faceSilver=metal(temporal?0x99afb6:0xd9cddc);
   const faceShade=metal(temporal?0x253741:0x4b345b);
-  orb(head,faceShade,.254,.294,.184,0,.10,.114);
-  mesh(head,maskSurface([
-    [-.145,.123,.257],[-.107,.189,.302],[-.048,.224,.334],
-    [.02,.247,.363],[.081,.244,.362],[.114,.229,.367],
-    [.201,.225,.340],[.278,.206,.303],[.345,.131,.241],
-  ]),faceSilver);
+  mesh(head,sculptHead(temporal?'senhorTempo':'magico'),sculptPaint(faceSilver));
+  const vents=temporal?[-.048,-.079]:[-.032];
+  for(const side of [-1,1])for(const y of vents){
+    const vent=plate(head,faceShade,.052,.012,.013,side*.164,y,temporal?.322:.335);
+    vent.rotation.z=side*.40;vent.rotation.y=side*.33;
+  }
   const nose=mesh(head,maskSurface([[.045,.036,.368],[.085,.046,.406],[.129,.025,.391],[.184,.025,.354]]),faceSilver);
   nose.position.z=.006;
-  plate(head,faceShade,temporal?.118:.142,.012,.014,0,-.037,.341).rotation.z=temporal?0:.07;
+  plate(head,faceShade,temporal?.118:.142,.012,.014,0,-.037,temporal?.354:.364).rotation.z=temporal?0:.07;
   for(const side of [-1,1]){
-    const socket=mesh(head,eyeAperture(.138,.105,1),faceShade,side*.104,.160,.344);
+    const socket=mesh(head,eyeAperture(.138,.105,1),faceShade,side*.104,.160,temporal?.342:.349);
     socket.rotation.z=side*.16;socket.rotation.y=side*.15;
-    const eye=mesh(head,eyeAperture(.103,.056,1),energy,side*.102,.164,.360);
+    const eye=mesh(head,eyeAperture(.103,.056,1),energy,side*.102,.164,temporal?.359:.366);
     eye.rotation.z=side*.17;eye.rotation.y=side*.15;
     plate(head,faceShade,.086,.015,.014,side*.167,.012,.326).rotation.z=-side*.59;
   }

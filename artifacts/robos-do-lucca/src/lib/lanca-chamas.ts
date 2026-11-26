@@ -1,5 +1,6 @@
+import {sculptHead} from './robots/head-sculpts';
 import * as THREE from 'three';
-import {eyeAperture,maskSurface} from './robots/face';
+import {eyeAperture} from './robots/face';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { batchRigidPieces } from './static-meshes';
 
@@ -67,14 +68,12 @@ export function buildLancaChamas() {
     const accent=mesh(crown,flameShape,flamePaint,side*0.24,0.23,-0.12);
     accent.rotation.z=side*-0.31;accent.scale.set(0.53,0.74,0.65);
   }
-  const face=maskSurface([
-    [.19,.105,.286],[.27,.205,.369],[.40,.280,.437],[.57,.307,.450],[.72,.246,.390],[.83,.131,.296],
-  ]);
+  const face=sculptHead('lancaChamas');
   const colors:number[]=[];
   const rgb=new THREE.Color(), coreLight=new THREE.Color(0xffd377);
   const vertices=face.getAttribute('position');
   for(let index=0;index<vertices.count;index++){
-    const heat=1-Math.min(1,Math.abs(vertices.getX(index))*3.4);
+    const heat=THREE.MathUtils.clamp(.45+vertices.getZ(index)*1.7-Math.abs(vertices.getX(index))*2.5,0,1);
     rgb.setHex(0xff873a).lerp(coreLight,heat);
     colors.push(rgb.r,rgb.g,rgb.b);
   }

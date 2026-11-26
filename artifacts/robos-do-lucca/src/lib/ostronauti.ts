@@ -1,3 +1,4 @@
+import {sculptHead,sculptPaint} from './robots/head-sculpts';
 import {glassLens} from './robots/face';
 import { batchRigidPieces } from './static-meshes';
 import * as THREE from 'three';
@@ -48,7 +49,10 @@ export function buildOstronauti() {
   plate(suit, gold, 0.77, 0.26, 0.59, 0, 1.25);
   plate(suit, light, 0.21, 0.075, 0.045, 0, 1.91, 0.44);
   const head = pivot(suit, 0, 2.51);
-  sphere(head, gold, 0.47).scale.set(1.12, 0.94, 0.92);
+  mesh(head,sculptHead('ostronauti'),sculptPaint(gold),0,0,0);
+  plate(head,blue,.15,.048,.11,0,.392,-.183).rotation.x=-.35;
+  plate(head,joints,.17,.10,.053,0,-.263,-.347);
+  for(const x of [-.05,0,.05])plate(head,light,.024,.034,.015,x,-.260,-.379);
   mesh(head,glassLens(.451,.307),joints,0,0,.296);
   mesh(head,glassLens(.416,.278),visor,0,0,.331);
   const reflection=new THREE.MeshBasicMaterial({color:0xb5e9ff,transparent:true,opacity:.28,depthWrite:false});
