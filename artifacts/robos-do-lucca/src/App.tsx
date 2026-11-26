@@ -1,3 +1,5 @@
+import quest from './data/tower-quest.json';
+import {actAtTower, buildTowerQuest, collectGear} from './lib/tower-quest';
 import {buildCityLagoon, bridgeFloor} from './lib/city-lagoon';
 import {coastalSky} from './lib/coastal-sky';
 import { AdventureMap, regionNames } from './components/AdventureMap';
@@ -345,6 +347,11 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     const plaza = plazaMode ? buildLighthousePlaza() : null;
     const adventure = plaza ? buildAdventureWorld() : null;
     if (adventure) scene.add(adventure.root);
+    const towerScene=adventure?buildTowerQuest():null;
+    if(towerScene)scene.add(towerScene.root);
+    let tower=saved.world.tower;
+    const near=(point:{x:number;z:number},radius:number)=>player.position.y<2 &&
+      Math.hypot(player.position.x-point.x,player.position.z-point.z)<radius;
     const lagoon=plaza ? buildCityLagoon() : null;
     if(lagoon) scene.add(lagoon.root);
     const walkingHeight=(x:number,z:number)=>Math.max(adventure?.floor(x,z)??0,bridgeFloor(x,z));
@@ -404,7 +411,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       }
       const m = last.missions;
       const zone = plaza ? last.currentZone : G.zoneId;
-      if (last.world.explored === explored && last.world.portals === portals && last.world.pin === pin && last.world.returned === returned && last.world.scene === sceneKey && last.world.stage === plazaStage && last.world[sceneKey] === point &&
+      if (last.world.tower === tower && last.world.explored === explored && last.world.portals === portals && last.world.pin === pin && last.world.returned === returned && last.world.scene === sceneKey && last.world.stage === plazaStage && last.world[sceneKey] === point &&
           m.kills === G.kills && m.items === G.items && m.currentIdx === G.missionIdx && m.visited.length === G.visitedZones.size &&
           last.currentZone === zone && G.level === last.level && G.exp === last.xp && G.zen === last.coins &&
           G.inventory === last.inventory && G.equipped.arma === last.equipped.arma &&
@@ -412,7 +419,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       const run: SavedRun = {
         level:G.level, xp:G.exp, coins:G.zen, inventory:G.inventory, equipped:{...G.equipped},
         bossProgress:{defeatedIdx},currentZone:zone, missions:{...m,completed:[...G.completed],currentIdx:G.missionIdx,kills:G.kills,items:G.items,visited:[...G.visitedZones]},
-        world:{...last.world,explored,portals,pin,returned,scene:sceneKey,stage:plazaStage,[sceneKey]:point},
+        world:{...last.world,tower,explored,portals,pin,returned,scene:sceneKey,stage:plazaStage,[sceneKey]:point},
       };
       progress.current = run;
       onProgress(run);
@@ -490,7 +497,21 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       const now=clock.elapsedTime,inp=inputRef.current,keys=inp.keys;
       const exploring = !!adventure && plazaStage === 'lit';
       if (exploring && inp.pinRequest !== null) {pin=inp.pinRequest;inp.pinRequest=null;}
-      if (inp.mapOpen) {checkpoint();return;}
+      if(exploring && grounded && inp.towerAction) {
+        const action:'guide'|'chest'=inp.towerAction;
+        if(near(quest[action],2.55)){
+          const result=actAtTower(tower,action);
+          tower=result.progress;
+          G.zen+=result.coins;
+          if(result.coins) {
+            addF(player.position.x,player.position.y+2.8,player.position.z,'+'+result.coins+' moedas','#ffdb72',true);
+            narrateLumi('Você ganhou '+result.coins+' moedas!');
+          }
+          checkpoint(true);
+        }
+      }
+      inp.towerAction=null;
+      if (inp.mapOpen || inp.readingTower) {checkpoint();return;}
       if (inp.travel) {
         inp.travel=false;
         const from=portalAt(player.position.x,player.position.z);
@@ -622,6 +643,15 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       if (plaza) {
         if (plazaStage === 'cell' && Math.hypot(player.position.x - plaza.cell.position.x, player.position.z - plaza.cell.position.z) < 1.3
           && Math.abs(player.position.y + 0.95 - plaza.cell.position.y) < 0.85) plazaStage = 'return';
+        if(exploring && tower.stage==='collect'){
+          const gear=quest.gears.findIndex((point,i)=>!tower.gears.includes(i)&&near(point,1.4));
+          if(gear>=0){
+            tower=collectGear(tower,gear);
+            addF(player.position.x,2.5,player.position.z,tower.gears.length+'/'+quest.gears.length,'#ffdb72',true);
+            if(tower.stage==='turnIn')narrateLumi('Três engrenagens! Volte para o Tico.');
+          }
+        }
+        towerScene?.update(tower,now,exploring&&regionAt(player.position.x,player.position.z)===1);
         lagoon?.update(now);
         adventure?.animate(now);
         plaza.update(now, plazaStage);
@@ -746,7 +776,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         hudRef.current={debugReport,hp:G.hp,maxHp:G.maxHp,mp:G.mp,maxMp:G.maxMp,level:G.level,exp:G.exp,expNeed:expNeed(G.level),zen:progress.current.coins,zoneName:cz.name,zoneColor:cz.color,mission:{text:m.text,progress:mp_,target:m.type==='zone'?1:m.target},cds:{...cds},ready:{s1:G.mp>=12,s2:G.mp>=24},inventory:[...G.inventory],equipped:{...G.equipped},bossActive:!!(boss&&boss.active),bossIdx:G.bossIdx};}
       if (plaza && hudRef.current) {
         hudRef.current.plaza = {
-          stage: plazaStage, x:player.position.x,z:player.position.z,nearPortal,gliding,airborne:!grounded,fuel:jetUsed?jetTime/0.55:1,
+          stage: plazaStage, x:player.position.x,z:player.position.z,nearPortal,nearGuide:exploring&&grounded&&near(quest.guide,2.55),nearChest:exploring&&grounded&&near(quest.chest,2.55),gliding,airborne:!grounded,fuel:jetUsed?jetTime/0.55:1,
           talking,
           canTalk: grounded && Math.hypot(player.position.x - plaza.npc.x, player.position.z - plaza.npc.z) < 2.7,
         };
@@ -913,7 +943,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     xp: profile.xp, coins: profile.coins, bossProgress: profile.bossProgress,
     missions:profile.missions, world:profile.world, currentZone:profile.currentZone,
   });
-  const inputRef=useRef({mapOpen:false,travel:false,pinRequest:null as number|null,cancelGlide:false,mx:0,my:0,lookDX:0,lookDY:0,looking:false,dismissedCelebration:profile.world.stage==="lit",jump:false,interact:false,continueDialogue:false,punches:0,skill1:false,skill2:false,equipItem:null as string|null,sellItem:null as string|null,summonBoss:false,keys:{} as Record<string,boolean>});
+  const inputRef=useRef({readingTower:false,towerAction:null as "guide"|"chest"|null,mapOpen:false,travel:false,pinRequest:null as number|null,cancelGlide:false,mx:0,my:0,lookDX:0,lookDY:0,looking:false,dismissedCelebration:profile.world.stage==="lit",jump:false,interact:false,continueDialogue:false,punches:0,skill1:false,skill2:false,equipItem:null as string|null,sellItem:null as string|null,summonBoss:false,keys:{} as Record<string,boolean>});
   const hudRef=useRef<any>(null),sizeRef=useRef({w:360,h:640}),overlayRef=useRef<HTMLCanvasElement>(null);
   const[hud,setHud]=useState<any>(null);const[showInv,setShowInv]=useState(false);
   const quality = profile.quality;
@@ -923,7 +953,8 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   const[plazaMode,setPlazaMode]=useState(clsId==='ostronauti' && profile.world.scene==='plaza');
   const [celebrationDismissed, setCelebrationDismissed] = useState(profile.world.stage==="lit");
   const [mapOpen,setMapOpen]=useState(false);
-  const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; x:number;z:number;nearPortal:number;gliding:boolean;airborne:boolean;fuel:number; talking: boolean; canTalk: boolean } | undefined : undefined;
+  const [towerDialog,setTowerDialog]=useState(false);
+  const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; x:number;z:number;nearPortal:number;nearGuide:boolean;nearChest:boolean;gliding:boolean;airborne:boolean;fuel:number; talking: boolean; canTalk: boolean } | undefined : undefined;
   useEffect(()=>{
     const dn=(e: KeyboardEvent)=>{inputRef.current.keys[e.key.toLowerCase()]=true;if(e.key===' '){if(!e.repeat)inputRef.current.jump=true;e.preventDefault();}if(e.key.toLowerCase()==='j'&&!e.repeat&&!plazaMode)inputRef.current.punches++;if(e.key==='i'&&!plazaMode&&!e.repeat)setShowInv(v=>!v);};
     const up=(e: KeyboardEvent)=>{inputRef.current.keys[e.key.toLowerCase()]=false;};
@@ -941,12 +972,19 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     setShowInv(false);
     setShowQ(false);
     setCelebrationDismissed(progress.current.world.stage === "lit");
-    setMapOpen(false);inputRef.current.mapOpen=false;
+    setMapOpen(false);setTowerDialog(false);inputRef.current.mapOpen=false;inputRef.current.readingTower=false;
     setPlazaMode(nextPlaza);
   }
 
   const exploring = plazaHud?.stage==='lit' && !celebrating;
-  const {portals,pin,returned}=profile.world;
+  const {portals,pin,returned,tower}=profile.world;
+  const towerLine=tower.stage==='offer'?quest.offer:tower.stage==='turnIn'||tower.stage==='chest'?quest.turnIn:tower.stage==='done'?quest.done:quest.collect;
+  const towerGoal={offer:'Fale com Tico',collect:'Engrenagens '+tower.gears.length+'/'+quest.gears.length,turnIn:'Volte para Tico',chest:'Abra o baú',done:'Relógio consertado'}[tower.stage];
+  function openTowerDialog() {
+    Object.assign(inputRef.current,{readingTower:true,mx:0,my:0,lookDX:0,lookDY:0,jump:false,keys:{}});
+    setTowerDialog(true);
+    narrateLumi(towerLine);
+  }
   const from=plazaHud?.nearPortal ?? -1;
   const dest=from===4 || (pin!==from && portals.includes(pin)) ? pin : 4;
   const canTravel=exploring && from>=0 && dest!==from && portals.includes(dest);
@@ -955,12 +993,26 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     <Scene3D clsId={clsId} inputRef={inputRef} hudRef={hudRef} overlayRef={overlayRef} sizeRef={sizeRef} qualityRef={qualityRef} plazaMode={plazaMode} progress={progress} onProgress={onProgress}/>
     <canvas ref={overlayRef} style={{position:'absolute',inset:0,zIndex:2,pointerEvents:'none'}}/>
     {hud?.debugReport&&<output className="game-debug">{hud.debugReport}</output>}
-    {plazaMode ? <div className="plaza-goal"><strong>{exploring?regionNames[regionAt(plazaHud.x,plazaHud.z)]:'Praça do Farol'}</strong><div>{exploring?<><GameIcon name={returned?'check':portals.includes(1)?'orbit':'clock'}/> {returned?'Explore o mapa':portals.includes(1)?'Volte pelo portal':'Siga as luzes até a torre'}</>:PLAZA_GOALS[plazaHud?.stage ?? 'arrival']}</div></div> : <HUD hud={hud} clsId={clsId}/>}
-    {exploring&&<AdventureMap x={plazaHud.x} z={plazaHud.z} visited={profile.world.explored} pin={pin} open={mapOpen}
+    {plazaMode ? <div className="plaza-goal"><strong>{exploring?regionNames[regionAt(plazaHud.x,plazaHud.z)]:'Praça do Farol'}</strong><div>{exploring?<><GameIcon name={returned?'check':portals.includes(1)?'orbit':'clock'}/> {regionAt(plazaHud.x,plazaHud.z)===1?towerGoal:returned?'Explore o mapa':portals.includes(1)?'Volte pelo portal':'Siga as luzes até a torre'}</>:PLAZA_GOALS[plazaHud?.stage ?? 'arrival']}</div></div> : <HUD hud={hud} clsId={clsId}/>}
+    {exploring&&!towerDialog&&<AdventureMap x={plazaHud.x} z={plazaHud.z} visited={profile.world.explored} pin={pin} open={mapOpen}
       onPin={id=>{inputRef.current.pinRequest=id;}} onOpen={value=>{Object.assign(inputRef.current,{mapOpen:value,keys:{},mx:0,my:0,lookDX:0,lookDY:0,jump:false});setMapOpen(value);}}/>}
     {exploring && plazaHud.airborne && !mapOpen && <div className="adventure-flight"><GameIcon name={plazaHud.gliding?'wind':'rocket'}/><meter aria-label="Energia do jato" min={0} max={1} value={plazaHud.fuel}/></div>}
-    {canTravel&&!mapOpen&&<button className="plaza-talk" onClick={()=>{inputRef.current.travel=true;narrateLumi('Vamos para '+regionNames[dest]);}}><GameIcon name="orbit"/> {regionNames[dest]}</button>}
-    {!mapOpen&&!plazaHud?.talking&&!celebrating&&<Controls inputRef={inputRef} hud={hud} clsId={clsId} plazaMode={plazaMode}/>}
+    {canTravel&&!towerDialog&&!mapOpen&&<button className="plaza-talk" onClick={()=>{inputRef.current.travel=true;narrateLumi('Vamos para '+regionNames[dest]);}}><GameIcon name="orbit"/> {regionNames[dest]}</button>}
+    {!mapOpen&&!towerDialog&&!plazaHud?.talking&&!celebrating&&<Controls inputRef={inputRef} hud={hud} clsId={clsId} plazaMode={plazaMode}/>}
+    {exploring&&!mapOpen&&!towerDialog&&plazaHud.nearGuide&&!(plazaHud.nearChest&&tower.stage==='chest')&&
+      <button className="plaza-talk" onClick={openTowerDialog}><GameIcon name="speech" size={22}/> Falar com Tico</button>}
+    {exploring&&!mapOpen&&!towerDialog&&plazaHud.nearChest&&tower.stage==='chest'&&
+      <button className="plaza-talk" onClick={()=>{inputRef.current.towerAction='chest';}}><GameIcon name="backpack" size={22}/> Abrir baú</button>}
+    {towerDialog&&<section className="plaza-dialogue" role="dialog" aria-label="Conversa com Tico">
+      <strong>{quest.npc} · {quest.title}</strong><p>{towerLine}</p>
+      <button className="game-toolbar-button" aria-label="Ouvir Tico de novo" onClick={()=>narrateLumi(towerLine)}><GameIcon name="volume" size={22}/></button>{' '}
+      <button className="game-toolbar-button" onClick={()=>{
+        inputRef.current.readingTower=false;
+        inputRef.current.towerAction='guide';
+        if(canNarrate())window.speechSynthesis.cancel();
+        setTowerDialog(false);
+      }}><GameIcon name="check"/> {tower.stage==='offer'?'Vamos lá':tower.stage==='turnIn'?'Entregar engrenagens':'Continuar'}</button>
+    </section>}
     {plazaHud?.canTalk&&!plazaHud.talking&&(plazaHud.stage==='arrival'||plazaHud.stage==='return')&&
       <button className="plaza-talk" onClick={()=>{inputRef.current.mx=0;inputRef.current.my=0;inputRef.current.interact=true;narrateLumi(dialogue);}}><GameIcon name="speech" size={22}/> Conversar</button>}
     {plazaHud?.talking&&<section className="plaza-dialogue" aria-label="Conversa com Lumi">

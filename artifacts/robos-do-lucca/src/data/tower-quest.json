@@ -1,0 +1,12 @@
+{
+  "title": "O Relógio Perdido",
+  "npc": "Tico",
+  "offer": "Ei! Três engrenagens escaparam do relógio. Siga o brilho dourado e traga as três para mim!",
+  "collect": "Siga o brilho dourado para encontrar as engrenagens.",
+  "turnIn": "Você encontrou todas! O relógio vai voltar a girar. Abra o baú ao meu lado!",
+  "done": "Obrigado! Agora o relógio da Torre tem todas as suas engrenagens.",
+  "reward": 80,
+  "guide": {"x": 5, "z": -307},
+  "chest": {"x": 8, "z": -308},
+  "gears": [{"x": 10, "z": -292}, {"x": -8, "z": -310}, {"x": 15, "z": -317}]
+}
