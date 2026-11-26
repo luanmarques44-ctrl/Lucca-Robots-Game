@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {portalPoint} from './exploration';
+import {buildRegionalGuide,guideNames} from './regional-guide';
 
 export const lairs=[
   {x:338,z:-26,tint:0xff7845,name:'Distrito Vulcânico',hint:'Siga os cristais laranja até o covil do Dragão Mecânico.'},
@@ -11,7 +12,7 @@ export const lairs=[
 const regionIds=[5,8,7,1,2];
 export const regionalGuides=lairs.map((site,id)=>{
   const point=portalPoint(regionIds[id]);
-  return {x:point.x-5,z:point.z+3,line:site.hint};
+  return {x:point.x-5,z:point.z+3,line:site.hint,name:guideNames[id]};
 });
 export const encounterRadius=15;
 export const retreatRadius=27;
@@ -38,16 +39,15 @@ export function buildLairMarkers(){
     }
     group.add(sign);
     const guide=regionalGuides[id];
-    const face=new THREE.Mesh(new THREE.BoxGeometry(1.1,1.1,0.76),mat);
-    face.position.set(guide.x,1.45,guide.z);group.add(face);
-    const frame=new THREE.Mesh(new THREE.CylinderGeometry(0.40,0.67,1.05,7),new THREE.MeshLambertMaterial({color:0x344c65}));
-    frame.position.set(guide.x,0.52,guide.z);group.add(frame);
-    const visor=new THREE.Mesh(new THREE.BoxGeometry(0.77,0.23,0.06),new THREE.MeshBasicMaterial({color:0x14263e}));
-    visor.position.set(guide.x,1.45,guide.z+0.39);group.add(visor);
+    const robot=buildRegionalGuide(id,site.tint);
+    robot.root.position.set(guide.x,0,guide.z);group.add(robot.root);
     root.add(group);
-    return group;
+    return {group,guide,robot};
   });
-  return {root,update(x:number,z:number,enabled:boolean){
-    markers.forEach((marker,id)=>{marker.visible=enabled&&Math.hypot(x-lairs[id].x,z-lairs[id].z)<185;});
+  return {root,update(x:number,z:number,enabled:boolean,time=0){
+    markers.forEach(({group,guide,robot},id)=>{
+      group.visible=enabled&&Math.hypot(x-lairs[id].x,z-lairs[id].z)<185;
+      if(group.visible)robot.animate(x-guide.x,z-guide.z,time);
+    });
   }};
 }

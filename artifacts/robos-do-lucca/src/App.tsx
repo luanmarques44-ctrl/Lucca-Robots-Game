@@ -1,3 +1,4 @@
+import { buildLancaChamas } from './lib/lanca-chamas';
 import {buildLairMarkers,lairs,regionalGuides,regionalEncounter,retreatRadius} from './lib/regional-bosses';
 import port from './data/port-quest.json';
 import {buildPortQuest,crossesFlightRing} from './lib/port-quest';
@@ -148,21 +149,6 @@ function buildMartelaca(){
   const legR=GRP(0.22,0.9,0);g.add(legR);mkS(legR,7,0.118,0.19);legR.add(MK(B(0.36,0.18,0.5),rd,0,-0.88,0.05));
   g.userData={parts:{head,armL,armR,legL,legR},bodyMat:blu};return g;
 }
-function buildLancaChamas(){
-  const g=new THREE.Group();
-  const dk=MAT(0x140505,{shin:60}),dkrd=MAT(0x2a0a0a,{shin:50}),nrd=GMAT(0xff3311),f1=GMAT(0xff4400),f2=GMAT(0xff9900),f3=GMAT(0xffee33);
-  g.add(MK(B(1.24,1.22,0.72),dkrd,0,1.48,0));g.add(MK(B(0.46,1.28,0.76),dk,0,1.48,0));g.add(MK(B(0.34,0.34,0.76),nrd,0,1.88,0));g.add(MK(B(0.34,0.34,0.76),nrd,0,1.1,0));
-  g.add(MK(SP(0.38,10,10),dkrd,-0.82,2.0,0));g.add(MK(SP(0.38,10,10),dkrd,0.82,2.0,0));
-  const armL=GRP(-0.9,2.0,0);g.add(armL);armL.add(MK(B(0.38,0.75,0.38),dkrd,0,-0.37,0));armL.add(MK(B(0.32,0.6,0.32),MAT(0x1a0404),0,-1.18,0));
-  const armR=GRP(0.9,2.0,0);g.add(armR);armR.add(MK(B(0.38,0.75,0.38),dkrd,0,-0.37,0));armR.add(MK(B(0.32,0.6,0.32),MAT(0x1a0404),0,-1.18,0));
-  const legL=GRP(-0.32,0.9,0);g.add(legL);legL.add(MK(B(0.36,0.92,0.38),dkrd,0,-0.46,0));legL.add(MK(B(0.44,0.2,0.58),dk,0,-0.95,0.06));
-  const legR=GRP(0.32,0.9,0);g.add(legR);legR.add(MK(B(0.36,0.92,0.38),dkrd,0,-0.46,0));legR.add(MK(B(0.44,0.2,0.58),dk,0,-0.95,0.06));
-  const head=GRP(0,2.44,0);g.add(head);head.add(MK(SP(0.36,14,14),MAT(0x0e0202),0,0,0));
-  head.add(MK(SP(0.11,8,8),GMAT(0xff5522),-0.15,0.06,0.3));head.add(MK(SP(0.11,8,8),GMAT(0xff5522),0.15,0.06,0.3));
-  for(let i=-2;i<=2;i++)head.add(MK(B(0.04,0.08,0.04),MAT(0xeeeeee),i*0.065,-0.16,0.32));
-  const fire=GRP(0,0.6,0);head.add(fire);fire.add(MK(CN(0.28,0.72,8),f1,0,0.05,0));fire.add(MK(CN(0.18,0.56,8),f2,-0.15,-0.02,0));fire.add(MK(CN(0.18,0.56,8),f2,0.15,-0.02,0));fire.add(MK(CN(0.1,0.42,8),f3,0,0.26,0));
-  g.userData={parts:{head,armL,armR,legL,legR},bodyMat:dkrd,fire};return g;
-}
 function buildCabecaDura(){
   const g=new THREE.Group();
   const sil=MAT(0xc8d0e0,{shin:90,spec:0x888888}),blu=MAT(0x3355bb),org=MAT(0xdd7722),glw=GMAT(0x55ddff),dk=MAT(0x222233);
@@ -205,7 +191,7 @@ function buildSimpleEnemy(color: number){
   g.userData={parts:{head,armL,armR,legL,legR},bodyMat:bm};return g;
 }
 function buildPlayerRobot(id: ClassId){
-  const map: Record<string,(()=>THREE.Group)>={espinhoso:buildEspinhoso,senhorTempo:buildSenhorTempo,ostronauti:()=>buildOstronauti().root,martelaca:buildMartelaca,lancaChamas:buildLancaChamas,cabecaDura:buildCabecaDura};
+  const map: Record<string,(()=>THREE.Group)>={espinhoso:buildEspinhoso,senhorTempo:buildSenhorTempo,ostronauti:()=>buildOstronauti().root,martelaca:buildMartelaca,lancaChamas:()=>buildLancaChamas().root,cabecaDura:buildCabecaDura};
   return(map[id]||buildMagico)();
 }
 
@@ -377,7 +363,8 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     }
     const astronaut = clsId === 'ostronauti' ? buildOstronauti() : null;
     let jetTime = 0, jetUsed = false, landing = 0;
-    const player=astronaut?.root ?? buildPlayerRobot(clsId);const restored = saved.world[sceneKey];
+    const fireRobot=clsId==='lancaChamas'?buildLancaChamas():null;
+    const player=astronaut?.root ?? fireRobot?.root ?? buildPlayerRobot(clsId);const restored = saved.world[sceneKey];
     player.position.set(restored.x, restored.y, restored.z);
     if (!plaza && obstacles.some(o=>Math.hypot(player.position.x-o.x,player.position.z-o.z)<o.r+0.72)) player.position.set(0,0,14);
     player.rotation.y=Math.PI;scene.add(player);
@@ -572,7 +559,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         if(boss&&Math.hypot(x-boss.location.x,z-boss.location.z)>retreatRadius)removeBoss();
         const encounter=regionalEncounter(x,z,regional);
         if(!boss&&encounter>=0)summonBoss(encounter,lairs[encounter]);
-        markers?.update(x,z,true);
+        markers?.update(x,z,true,now);
       }else{
         markers?.update(0,0,false);
       }
@@ -732,6 +719,8 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         const gesture = punchAnimation > 0 ? punchSide * (punchAnimation / 0.22) : Math.max(0, (cds.s1 - 1.15) / 0.35);
         astronaut.animate(dt, now, speed, grounded, thrust, vy > 0, landing, gesture, gliding);
       }
+      fireRobot?.animate(dt,now,moving?movementSpeed/10:0,grounded,landing,
+        punchSide*punchAnimation/0.22,Math.max(0,(cds.s1-1.1)/0.4,(cds.s2-3.7)/0.5));
       if(pp){pp.legL.rotation.x=sw;pp.legR.rotation.x=-sw;pp.armL.rotation.x=-sw*0.8-(punchSide<0?punchAnimation*6:0);pp.armR.rotation.x=sw*0.8-(punchSide>0?punchAnimation*6:0);}
       if(player.userData.fire){const f=player.userData.fire;f.scale.y=1+Math.sin(now*9)*0.18;f.scale.x=1+Math.cos(now*7)*0.08;}
       if(player.userData.orbit)player.userData.orbit.rotation.y+=dt*1.5;
@@ -1023,7 +1012,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   const [mapOpen,setMapOpen]=useState(false);
   const [towerDialog,setTowerDialog]=useState(false);
   const [journalOpen,setJournalOpen]=useState(false);
-  const [guideLine,setGuideLine]=useState<string|null>(null);
+  const [guideLine,setGuideLine]=useState<(typeof regionalGuides)[number]|null>(null);
   const journalTrigger=useRef<HTMLButtonElement>(null);
   const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; x:number;z:number;regionalGuide:number;nearPortal:number;nearGuide:boolean;nearChest:boolean;gliding:boolean;airborne:boolean;fuel:number; talking: boolean; canTalk: boolean } | undefined : undefined;
   useEffect(()=>{
@@ -1084,13 +1073,13 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
       onPin={id=>{inputRef.current.pinRequest=id;}}/>}
     {exploring&&!mapOpen&&!towerDialog&&!guideLine&&!hud?.bossActive&&plazaHud.regionalGuide>=0&&
       <button className="plaza-talk" onClick={()=>{
-        const line=regionalGuides[plazaHud.regionalGuide].line;
+        const guide=regionalGuides[plazaHud.regionalGuide];
         Object.assign(inputRef.current,{readingTower:true,keys:{},mx:0,my:0,jump:false});
-        setGuideLine(line);narrateLumi(line);
+        setGuideLine(guide);narrateLumi(guide.line);
       }}><GameIcon name="speech" size={22}/> Conversar</button>}
     {guideLine&&<section className="plaza-dialogue" role="dialog" aria-label="Conversa com o guia">
-      <strong>Guia da região</strong><p>{guideLine}</p>
-      <button className="game-toolbar-button" aria-label="Ouvir guia" onClick={()=>narrateLumi(guideLine)}><GameIcon name="volume" size={22}/></button>{' '}
+      <strong>{guideLine.name}</strong><p>{guideLine.line}</p>
+      <button className="game-toolbar-button" aria-label="Ouvir guia" onClick={()=>narrateLumi(guideLine.line)}><GameIcon name="volume" size={22}/></button>{' '}
       <button className="game-toolbar-button" onClick={()=>{inputRef.current.readingTower=false;setGuideLine(null);}}>Continuar</button>
     </section>}
     {towerDialog&&<section className="plaza-dialogue" role="dialog" aria-label="Conversa com Tico">
