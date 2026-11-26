@@ -1,3 +1,4 @@
+import {buildContactShadow,finishRobot} from './lib/robots/finish';
 import {actions,inPowerRange} from './data/robot-actions';
 import {buildActionEffects} from './lib/robots/action-effects';
 import { robotModels } from './lib/robots';
@@ -289,8 +290,13 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     const model=robotModels[clsId]();
     let jetTime = 0, jetUsed = false, landing = 0;
     const player=model.root;
+    finishRobot(player,CLASSES[clsId].color);
+    const contactShadow=buildContactShadow();
+    scene.add(contactShadow.mesh);
+    let lastSupportY=0;
     const restored=saved.world[sceneKey];
     player.position.set(restored.x, restored.y, restored.z);
+    lastSupportY=restored.y;
     if (!plaza && obstacles.some(o=>Math.hypot(player.position.x-o.x,player.position.z-o.z)<o.r+0.72)) player.position.set(0,0,14);
     player.rotation.y=Math.PI;scene.add(player);
     const eCols=[0xaa5533,0x6644aa,0xaa4422,0x44aa66,0x8866aa,0xcc4422,0x4488cc];
@@ -659,6 +665,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       }
       if (grounded) {
         if (!wasGrounded) landing = 1;
+        lastSupportY=player.position.y;
         airborneBoost=false;
         jetUsed = false; gliding=false;inp.cancelGlide=false;
         jetTime = 0;
@@ -699,10 +706,14 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       }
       const cz=getZoneAt(player.position.x,player.position.z);
       if(!plaza && cz.id!==G.zoneId){G.zoneId=cz.id;G.visitedZones.add(cz.id);addF(player.position.x,3.4,player.position.z,cz.name,cz.color,false);(scene.fog as THREE.FogExp2).color.setHex(cz.fog);hemi.color.setHex(cz.amb);checkMission();}
+      const driving=clsId==='espinhoso' && exploring && moving && running && grounded && !boss;
       model.animate({dt,time:now,speed:moving ? movementSpeed/10 : 0,grounded,landing,
         punch:punchSide*punchAnimation/0.22,special:specialPose/.48,
         shieldSeconds,thrust,rising:vy>0,gliding,
-        driving:clsId==='espinhoso' && exploring && moving && running && grounded && !boss});
+        driving});
+      const terrain=exploring?walkingHeight(player.position.x,player.position.z):0;
+      const support=grounded||Math.abs(lastSupportY-terrain)<.15?lastSupportY:terrain;
+      contactShadow.update(player.position,support,player.rotation.y,driving);
 
       for(const e of enemies){
         if(!e.alive){if(now>=e.respawnAt){e.hp=e.maxHp;e.alive=true;e.g.visible=true;let ex2,ez2;do{ex2=Math.random()*110-55;ez2=Math.random()*110-55;}while(Math.hypot(ex2-player.position.x,ez2-player.position.z)<18);e.g.position.set(ex2,0,ez2);}continue;}

@@ -21,9 +21,17 @@ export function buildMartelaca(){
   plate(body,blue,.55,.26,.50,0,1.03);
   axle(body,gold,.21,.23,.13,0,1.18);
   plate(body,gold,.61,.48,.24,0,1.66,-.37);
+  plate(body,steel,.27,.31,.065,0,1.64,-.50);
+  plate(body,lit,.13,.062,.03,0,1.69,-.55);
   for(const side of [-1,1]){
     axle(body,gold,.075,.075,.037,side*.32,1.67,.32).rotation.x=Math.PI/2;
     plate(body,navy,.14,.37,.09,side*.176,1.67,-.51);
+    const hose=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side*.235,1.67,-.57),new THREE.Vector3(side*.21,1.44,-.57),
+      new THREE.Vector3(side*.11,1.46,-.56),new THREE.Vector3(side*.075,1.54,-.56),
+    ]);
+    mesh(body,new THREE.TubeGeometry(hose,8,.025,6,false),red);
+    plate(body,lit,.055,.082,.025,side*.182,1.78,-.563);
   }
   plate(head,gold,.83,.68,.69,0,.08);
   plate(head,navy,.67,.49,.061,0,.048,.348);
@@ -47,6 +55,7 @@ export function buildMartelaca(){
     plate(elbow,blue,.30,.39,.37,0,-.16);
     plate(elbow,gold,.32,.128,.38,0,-.28,.011);
     plate(elbow,navy,.23,.15,.23,0,-.39,.033);
+    for(const x of [-.066,0,.066])plate(elbow,steel,.049,.10,.078,x,-.47,.075);
     mesh(hip,legSpring,steel,0,-.02);
     mesh(knee,shinSpring,steel,0,-.01);
     plate(knee,red,.35,.11,.41,0,-.18);

@@ -34,6 +34,12 @@ export function buildEspinhoso(){
   for(const side of [-1,1]){
     plate(body,blue,.08,.27,.06,side*.128,1.66,-.54);
     plate(body,gold,.13,.06,.06,side*.128,1.80,-.54);
+    const cable=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side*.20,1.72,-.55),new THREE.Vector3(side*.28,1.40,-.52),
+      new THREE.Vector3(side*.16,1.32,-.51),new THREE.Vector3(side*.09,1.51,-.55),
+    ]);
+    mesh(body,new THREE.TubeGeometry(cable,10,.029,6,false),side<0?red:blue);
+    plate(body,green,.23,.54,.11,side*.34,1.67,-.38).rotation.z=side*.22;
     spike(body,side*.48,1.93,-.36,.46,side*-.54,-.37);
   }
   plate(head,green,.79,.46,.53,0,.065);
@@ -73,6 +79,8 @@ export function buildEspinhoso(){
   plate(car,green,.90,.39,.79,0,1.03,-.29);
   plate(car,rubber,.74,.20,.075,0,1.075,.115).rotation.x=.37;
   for(const side of [-1,1]){
+    plate(car,red,.21,.077,.046,side*.43,.64,-.906);
+    plate(car,deep,.062,.31,.55,side*.49,.98,-.39);
     plate(car,headlights,.24,.052,.024,side*.17,1.075,.163).rotation.z=side*.18;
     spike(car,side*.31,1.20,-.32,.51,side*-.36);
   }

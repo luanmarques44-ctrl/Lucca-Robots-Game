@@ -48,6 +48,22 @@ export function buildConjurador(temporal:boolean){
   const color=temporal?0x53eeff:0xe186ff;
   const cape=pivot(body,0,1.96);
   mesh(cape,capeGeometry(),fabric);
+  const hem=new THREE.CatmullRomCurve3(Array.from({length:25},(_,i)=>{
+    const u=i/12-1;
+    return new THREE.Vector3(Math.sin(u*1.77)*.89,-1.76+.15*Math.cos(u*Math.PI*2),
+      -Math.cos(u*1.77)*.89*.72-.295+.055*Math.cos(u*Math.PI*6));
+  }));
+  mesh(cape,new THREE.TubeGeometry(hem,28,.018,5,false),edge);
+  const crest=pivot(cape,0,-.61,-.59);
+  const seal=mesh(crest,new THREE.TorusGeometry(.126,.014,6,22),edge);
+  seal.scale.y=temporal?1:1.28;
+  if(temporal){
+    plate(crest,edge,.017,.104,.017,0,.042,0);
+    plate(crest,edge,.074,.017,.017,.034,-.01,0).rotation.z=-.42;
+  }else{
+    const gem=mesh(crest,new THREE.OctahedronGeometry(.060),energy);
+    gem.scale.y=1.7;
+  }
   orb(body,fabric,0.63,0.16,0.33,0,2.025,-0.018);
   plate(body,graphite,0.48,0.41,0.41,0,1.34);
   plate(body,steel,0.54,0.24,0.44,0,1.065);

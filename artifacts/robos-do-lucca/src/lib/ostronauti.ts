@@ -84,6 +84,8 @@ export function buildOstronauti() {
     mesh(pack, new THREE.CylinderGeometry(0.12, 0.23, 0.35, 12), blue, 0, 0.55);
     mesh(pack, new THREE.CylinderGeometry(0.23, 0.17, 0.17, 12), joints, 0, -0.46);
     plate(pack, green, 0.16, 0.24, 0.09, 0, 0.05, -0.22);
+    plate(pack, light, 0.086, 0.041, 0.026, 0, -0.10, -0.264);
+    plate(pack, red, 0.30, 0.083, 0.068, 0, 0.26, -0.211);
 
     const exhaust = pivot(pack, 0, -0.54);
     const outer = mesh(exhaust, new THREE.ConeGeometry(0.17, 0.87, 10), plume, 0, -0.435);

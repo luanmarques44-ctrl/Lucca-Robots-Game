@@ -46,6 +46,11 @@ export function buildCabecaDura() {
     plate(body,silver,0.27,0.57,0.26,side*0.207,1.68,-0.419);
     plate(body,copper,0.21,0.095,0.23,side*0.207,1.97,-0.428);
     plate(body,navy,0.135,0.095,0.035,side*0.207,1.84,-0.56);
+    const cable=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side*.218,1.64,-.56),new THREE.Vector3(side*.204,1.43,-.57),
+      new THREE.Vector3(side*.112,1.42,-.56),new THREE.Vector3(side*.087,1.52,-.56),
+    ]);
+    place(body,new THREE.TubeGeometry(cable,8,.025,6,false),copper,0,0,0);
   }
   plate(body,navy,0.19,0.44,0.14,0,1.65,-0.48);
   axle(body,navy,0.22,0.18,0,2.02,0);
