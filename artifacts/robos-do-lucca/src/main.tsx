@@ -45,7 +45,22 @@ async function prepareOffline() {
     const scope = new URL(import.meta.env.BASE_URL, location.href).href;
     const existing = await navigator.serviceWorker.getRegistration(scope);
     if (existing?.scope === scope && existing.active?.scriptURL === new URL('sw.js',scope).href) {
-      if (navigator.onLine) void existing.update().catch(() => {});
+      const current=navigator.serviceWorker.controller;
+      if(navigator.onLine) {
+        if(current) navigator.serviceWorker.addEventListener('controllerchange',()=>{
+          if(!opening && navigator.serviceWorker.controller!==current)location.reload();
+        },{once:true});
+        if(current) {
+          message.textContent='Verificando a versão do jogo…';
+          await new Promise<void>(resolve=>{
+            const timer=window.setTimeout(resolve,900);
+            existing.update().then(()=>{
+              if(existing.installing||existing.waiting)return;
+              window.clearTimeout(timer);resolve();
+            },()=>{window.clearTimeout(timer);resolve();});
+          });
+        }else void existing.update().catch(()=>{});
+      }
       await openGame();
       return;
     }

@@ -4,9 +4,9 @@ import { batchRigidPieces } from './static-meshes';
 
 export function buildLancaChamas() {
   const root=new THREE.Group();
-  const armor=new THREE.MeshStandardMaterial({color:0x30313b,roughness:0.44,metalness:0.35});
-  const charcoal=armor.clone();charcoal.color.setHex(0x151923);
-  const crimson=armor.clone();crimson.color.setHex(0xa42b35);
+  const armor=new THREE.MeshStandardMaterial({color:0x515862,roughness:0.44,metalness:0.35});
+  const charcoal=armor.clone();charcoal.color.setHex(0x292c37);
+  const crimson=armor.clone();crimson.color.setHex(0xad414c);
   const ember=new THREE.MeshBasicMaterial({color:0xff642b});
   const gold=new THREE.MeshBasicMaterial({color:0xffbb56});
   const pupil=new THREE.MeshBasicMaterial({color:0x41212a});
@@ -53,6 +53,8 @@ export function buildLancaChamas() {
   plate(suit,crimson,1.12,0.50,0.65,0,1.66);
   plate(suit,armor,1.18,0.60,0.64,0,1.84);
   plate(suit,charcoal,0.37,0.43,0.24,0,1.49,0.29);
+  const core=plate(suit,crimson,0.24,0.24,0.095,0,1.64,0.415);
+  core.rotation.z=Math.PI/4;
   for(const side of [-1,1]){
     plate(suit,ember,0.35,0.09,0.085,side*0.27,1.87,0.36).rotation.z=side*0.34;
     plate(suit,crimson,0.14,0.21,0.08,side*0.26,1.23,0.31);
@@ -72,9 +74,17 @@ export function buildLancaChamas() {
     tank.rotation.z=side*0.10;
     plate(suit,crimson,0.34,0.16,0.31,side*0.315,1.66,-0.65);
     plate(suit,ember,0.075,0.43,0.06,side*0.315,1.96,-0.68);
+    const hose=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(side*0.36,2.04,-0.68),new THREE.Vector3(side*0.37,1.65,-0.72),
+      new THREE.Vector3(side*0.24,1.55,-0.70),new THREE.Vector3(side*0.13,1.68,-0.65),
+      new THREE.Vector3(side*0.14,1.84,-0.62),
+    ]);
+    mesh(suit,new THREE.TubeGeometry(hose,10,0.047,6,false),crimson,0,0,0);
     const shoulder=pivot(suit,side*0.70,1.97);
     plate(shoulder,crimson,0.53,0.30,0.59,0,0.05);
     plate(shoulder,armor,0.54,0.27,0.57,0,0.12);
+    plate(shoulder,crimson,0.46,0.064,0.06,0,0.062,0.294).rotation.z=side*0.13;
+    plate(shoulder,crimson,0.065,0.12,0.062,side*0.18,0.02,0.296);
     plate(shoulder,charcoal,0.28,0.37,0.29,0,-0.25);
     const elbow=pivot(shoulder,0,-0.46);
     orb(elbow,charcoal,0,0,0,0.174,0.18,0.17);
@@ -88,6 +98,8 @@ export function buildLancaChamas() {
     const knee=pivot(hip,0,-0.52);
     plate(knee,crimson,0.38,0.30,0.34,0,0.015,0.06);
     plate(knee,armor,0.42,0.39,0.43,0,-0.22);
+    plate(knee,crimson,0.24,0.20,0.08,0,-0.19,0.232);
+    plate(knee,charcoal,0.15,0.13,0.055,0,-0.19,0.274);
     plate(knee,charcoal,0.45,0.17,0.61,0,-0.45,0.11);
     return {side,shoulder,elbow,hip,knee};
   });

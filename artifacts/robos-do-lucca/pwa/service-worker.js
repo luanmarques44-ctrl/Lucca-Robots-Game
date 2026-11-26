@@ -68,6 +68,19 @@ self.addEventListener('fetch', event => {
   if (!navigation && !assets.has(url.href) && !priorChunk) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
+    if(navigation) {
+      const controller=new AbortController();
+      const timeout=setTimeout(()=>controller.abort(),2500);
+      try {
+        const fresh=await fetch(new Request(shell,{cache:'reload',credentials:'same-origin',signal:controller.signal}));
+        if(fresh.ok && !fresh.redirected &&
+           (await fresh.clone().text()).includes('id="launch-panel"')) return fresh;
+      } catch {
+        // A failed connection must not prevent an installed game from starting.
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
     const cached = await cache.match(navigation ? shell : request);
     if (cached) return cached;
     if (priorChunk) {
