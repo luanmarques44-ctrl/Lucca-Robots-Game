@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {eyeAperture} from './face';
 import { glow, makeRig, metal } from './rig';
 
 export function buildEspinhoso(){
@@ -43,9 +44,12 @@ export function buildEspinhoso(){
     spike(body,side*.48,1.93,-.36,.46,side*-.54,-.37);
   }
   plate(head,green,.79,.46,.53,0,.065);
-  plate(head,rubber,.67,.189,.067,0,.063,.28);
+  plate(head,steel,.70,.231,.058,0,.063,.267);
+  plate(head,rubber,.66,.189,.066,0,.063,.303);
   for(const side of [-1,1]){
-    plate(head,headlights,.236,.064,.030,side*.156,.069,.323).rotation.z=side*.20;
+    const eye=mesh(head,eyeAperture(.216,.075,1),headlights,side*.156,.072,.343);
+    eye.rotation.z=side*.25;eye.rotation.y=side*.11;
+    plate(head,gold,.19,.052,.15,side*.265,.146,.247).rotation.z=side*.17;
     spike(head,side*.20,.285,-.06,.48,side*-.35);
     spike(head,side*.337,.21,-.122,.43,side*-.66);
   }

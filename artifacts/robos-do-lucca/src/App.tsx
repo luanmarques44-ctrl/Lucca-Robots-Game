@@ -1,3 +1,4 @@
+import {RobotPortrait} from './components/RobotPortrait';
 import {buildContactShadow,finishRobot} from './lib/robots/finish';
 import {actions,inPowerRange} from './data/robot-actions';
 import {buildActionEffects} from './lib/robots/action-effects';
@@ -947,6 +948,7 @@ function InventoryPanel({hud,inputRef,onClose}: {hud: Pick<Profile, 'inventory' 
 
 function Picker({onPick,onBack}: {onPick: (id: ClassId)=>void, onBack: ()=>void}) {
   const [selected, setSelected] = useState<ClassId | null>(null);
+  const [portrait,setPortrait]=useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const character = selected && CHARACTER_DATA[selected];
 
@@ -965,9 +967,11 @@ function Picker({onPick,onBack}: {onPick: (id: ClassId)=>void, onBack: ()=>void}
         </button>;
       })}
     </div>
-    <dialog ref={dialog} className="robot-picker-dialog" onClose={()=>setSelected(null)}>
+    <dialog ref={dialog} className="robot-picker-dialog" onClose={()=>{setPortrait(false);setSelected(null);}}>
       {character && selected && <>
         <h2>{character.name}</h2>
+        {portrait&&<RobotPortrait id={selected}/>}
+        {!portrait&&<button className="game-toolbar-button" onClick={()=>setPortrait(true)}>Ver rosto em 3D</button>}
         <button className="game-toolbar-button" autoFocus onClick={()=>onPick(selected)}>
           <GameIcon name="play"/> Iniciar jornada
         </button>

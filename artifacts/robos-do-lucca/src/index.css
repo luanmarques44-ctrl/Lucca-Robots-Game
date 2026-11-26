@@ -483,3 +483,11 @@ img {
 @media (orientation:portrait) {
   .game-run-button {left:max(18px, env(safe-area-inset-left)); bottom:164px;}
 }
+
+.robot-portrait-pane {
+  position:relative; overflow:hidden; margin:0 auto 5px;
+  width:min(184px,43dvh); aspect-ratio:1; border-radius:16px;
+  background:radial-gradient(ellipse at 50% 40%,#3b6e87,#112b46 70%);
+}
+.robot-portrait-canvas {position:absolute;inset:0;width:100% !important;height:100% !important;}
+.robot-portrait-pane p {padding:14px;}

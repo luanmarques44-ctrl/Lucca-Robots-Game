@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {eyeAperture,maskSurface} from './robots/face';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { batchRigidPieces } from './static-meshes';
 
@@ -65,10 +66,26 @@ export function buildLancaChamas() {
   for(const side of [-1,1]){
     const accent=mesh(crown,flameShape,flamePaint,side*0.24,0.23,-0.12);
     accent.rotation.z=side*-0.31;accent.scale.set(0.53,0.74,0.65);
-    const eye=plate(head,pupil,0.23,0.105,0.07,side*0.14,0.46,0.403);
-    eye.rotation.z=side*0.26;
   }
-  plate(head,pupil,0.13,0.075,0.049,0,0.29,0.399);
+  const face=maskSurface([
+    [.19,.105,.286],[.27,.205,.369],[.40,.280,.437],[.57,.307,.450],[.72,.246,.390],[.83,.131,.296],
+  ]);
+  const colors:number[]=[];
+  const rgb=new THREE.Color(), coreLight=new THREE.Color(0xffd377);
+  const vertices=face.getAttribute('position');
+  for(let index=0;index<vertices.count;index++){
+    const heat=1-Math.min(1,Math.abs(vertices.getX(index))*3.4);
+    rgb.setHex(0xff873a).lerp(coreLight,heat);
+    colors.push(rgb.r,rgb.g,rgb.b);
+  }
+  face.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  mesh(head,face,flamePaint,0,0,0).castShadow=false;
+  for(const side of [-1,1]){
+    const eye=mesh(head,eyeAperture(.19,.112,1),pupil,side*.138,.486,.449);
+    eye.rotation.z=side*.48;eye.rotation.y=side*.23;
+  }
+  const grin=eyeAperture(.137,.065,0);
+  mesh(head,grin,pupil,0,.342,.430);
   const limbs=[-1,1].map(side=>{
     const tank=mesh(suit,new THREE.CapsuleGeometry(0.20,0.47,4,12),armor,side*0.315,1.84,-0.48);
     tank.rotation.z=side*0.10;

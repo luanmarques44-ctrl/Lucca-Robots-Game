@@ -1,3 +1,4 @@
+import {glassLens} from './robots/face';
 import { batchRigidPieces } from './static-meshes';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -14,7 +15,7 @@ export function buildOstronauti() {
   const red = armor(0xf24b41);
   const gold = armor(0xffc138);
   const joints = armor(0x27364a);
-  const visor = new THREE.MeshPhongMaterial({ color: 0x08192f, shininess: 100, specular: 0x75beec });
+  const visor = new THREE.MeshPhysicalMaterial({ color:0x101f38, roughness:.22, metalness:.16, clearcoat:.68, clearcoatRoughness:.24 });
   const light = new THREE.MeshBasicMaterial({ color: 0x8cefff });
   const plume = new THREE.MeshBasicMaterial({ color: 0x33baff });
 
@@ -48,9 +49,13 @@ export function buildOstronauti() {
   plate(suit, light, 0.21, 0.075, 0.045, 0, 1.91, 0.44);
   const head = pivot(suit, 0, 2.51);
   sphere(head, gold, 0.47).scale.set(1.12, 0.94, 0.92);
-  sphere(head, visor, 0.38, 0, 0, 0.22).scale.set(1.15, 0.78, 0.71);
+  mesh(head,glassLens(.451,.307),joints,0,0,.296);
+  mesh(head,glassLens(.416,.278),visor,0,0,.331);
+  const reflection=new THREE.MeshBasicMaterial({color:0xb5e9ff,transparent:true,opacity:.28,depthWrite:false});
+  const shine=mesh(head,new THREE.SphereGeometry(1,18,10),reflection,-.165,.153,.438);
+  shine.scale.set(.119,.028,.010);shine.rotation.z=.24;shine.castShadow=false;
   for (const side of [-1, 1]) {
-    sphere(head, light, 0.058, side * 0.13, 0.025, 0.47);
+    sphere(head, light, 0.064, side * 0.13, -0.019, 0.493).scale.set(.89,1.19,.32);
     sphere(head, red, 0.13, side * 0.47);
   }
   plate(head, red, 0.13, 0.06, 0.38, 0, 0.42, -0.035);

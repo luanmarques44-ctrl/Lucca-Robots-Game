@@ -41,7 +41,9 @@ export function buildMartelaca(){
   mesh(head,mouth,navy,0,.003,.423).rotation.z=Math.PI*1.08;
   orb(head,red,.035,.027,.020,0,.034,.426);
   for(const side of [-1,1]){
-    orb(head,lit,.063,.098,.018,side*.175,.10,.429);
+    orb(head,navy,.087,.112,.017,side*.175,.10,.420);
+    orb(head,lit,.060,.083,.018,side*.175,.10,.439);
+    orb(head,glow(0xe4fff4),.020,.026,.012,side*.175-.015,.128,.455);
     axle(head,blue,.13,.13,.11,side*.43,.09,0).rotation.z=Math.PI/2;
     const antenna=pivot(head,side*.29,.39,-.028);
     antenna.rotation.z=-side*.37;
