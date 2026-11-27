@@ -1,13 +1,12 @@
 .adventure-mini {
-  position:absolute; z-index:5; left:max(12px,env(safe-area-inset-left)); top:calc(119px + env(safe-area-inset-top));
+  pointer-events:auto;
   width:64px; height:64px; border-radius:15px; overflow:hidden; padding:3px;
   background:#113143; border:1px solid #83cfce; box-shadow:0 3px 8px #041c2555;
   touch-action:manipulation; cursor:pointer;
 }
 .adventure-mini svg, .adventure-chart>svg {display:block; width:100%; height:100%; border-radius:inherit;}
-.game-play-screen:has(.game-debug) .adventure-mini {left:max(172px,env(safe-area-inset-left));}
 .adventure-atlas[open] {
-  position:fixed; inset:0; margin:auto; width:fit-content; height:fit-content; max-width:94vw; max-height:96dvh;
+  pointer-events:auto; position:fixed; inset:0; margin:auto; width:fit-content; height:fit-content; max-width:94vw; max-height:96dvh;
   color:#f0fff8; background:#112c3d; border:2px solid #66bebf; border-radius:18px; padding:8px;
   font:600 16px/1.2 system-ui,sans-serif; overscroll-behavior:contain;
 }
@@ -31,5 +30,6 @@
 .adventure-destination small {grid-column:1/-1; font-size:13px;}
 .adventure-destination svg {width:32px;}
 .adventure-back {background:#195950;}
-@media (max-height:345px) { .adventure-mini {left:max(164px,env(safe-area-inset-left)); top:calc(100px + env(safe-area-inset-top));} }
 @media (orientation:portrait) { .adventure-chart {width:min(58vw,60dvh);} .adventure-atlas-inner {gap:4px;} }
+
+@media (max-height:345px) { .adventure-mini {width:48px;height:48px;} }

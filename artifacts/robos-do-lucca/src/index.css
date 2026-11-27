@@ -12,24 +12,6 @@ input{font-family:inherit}
   cursor: pointer;
 }
 
-.game-quality-options {
-  position: absolute;
-  z-index: 6;
-  top: 46px;
-  right: 8px;
-  display: grid;
-  gap: 4px;
-  padding: 6px;
-  border-radius: 10px;
-  background: #071421;
-}
-
-.game-sound-toggle {min-width:48px;min-height:48px;}
-
-.game-quality-options [aria-pressed="true"] {
-  border-color: #66e8b1;
-}
-
 .game-keyboard-help {
   display: none;
 }
@@ -58,11 +40,6 @@ input{font-family:inherit}
 }
 
 .plaza-goal {
-  position: absolute;
-  z-index: 4;
-  top: 48px;
-  left: 10px;
-  max-width: min(250px, 62vw);
   padding: 7px 11px;
   pointer-events: none;
 }
@@ -471,7 +448,6 @@ img {
 .progress-settings button { color:white; background:#16445a; border:1px solid #4693aa; border-radius:12px; padding:8px 12px; min-height:64px; min-width:64px; }
 .progress-settings input,.progress-settings textarea { width:100%; font:inherit; color:white; border-radius:6px; padding:5px 8px; background:#091d2d; border:1px solid #518296; user-select:text; -webkit-user-select:text; }
 .progress-settings textarea { height:64px; }
-.game-quality-options { max-height:70dvh; overflow:auto; z-index:9; }
 
 .adventure-flight {
   position:absolute; right:max(24px,env(safe-area-inset-right)); bottom:100px;
@@ -481,21 +457,7 @@ img {
 .adventure-flight meter {width:38px; height:12px;}
 
 .game-play-screen .journal-trigger { min-width:64px; }
-.mission-journal {
-  position:fixed; inset:0; margin:auto; width:min(420px,92vw); max-height:90dvh;
-  overflow:auto; padding:20px; border:1px solid #72dfdc; border-radius:20px;
-  background:#112e41; color:#fff8df; font-family:system-ui,sans-serif;
-}
-.mission-journal::backdrop {background:#06172bc7;}
-.mission-journal h2 {font-size:1rem; margin:0 66px 14px 0; color:#a6f0e6;}
-.mission-journal strong {display:flex; align-items:center; gap:10px; font-size:1.25rem;}
-.mission-journal p {margin:12px 0;}
-.journal-actions {display:flex; gap:8px; flex-wrap:wrap;}
-.mission-journal .game-toolbar-button {min-height:64px; min-width:64px; color:#fff8df; background:#245673;}
-.mission-journal .journal-close {position:absolute; top:8px; right:8px;}
-
 .regional-health {
-  position:absolute; right:max(12px,env(safe-area-inset-right)); top:52px;
   display:flex; align-items:center; gap:6px; color:#c1ffee; background:#132b3b;
   border-radius:10px; padding:5px 10px; pointer-events:none;
 }
@@ -564,7 +526,7 @@ img {
 }
 .game-session-name {font:800 14px system-ui,sans-serif;white-space:nowrap;}
 .game-session-spacer {flex:1;}
-.game-session-bar .game-toolbar-button {min-width:35px;min-height:36px;}
+.game-session-bar .game-toolbar-button {display:grid;place-items:center;min-width:44px;min-height:44px;}
 .game-player-counters {display:flex; align-items:center; gap:5px; flex:none; font:800 17px system-ui,sans-serif;}
 .game-player-counters > span {
   display:flex; align-items:center; gap:5px; padding:3px 7px; min-height:32px;
@@ -573,11 +535,8 @@ img {
 }
 .counter-level svg {color:#83e9ff;}
 .game-player-counters .counter-coins {border-color:#a6844a;background:#302b22ef;color:#ffe49b;}
-.game-play-screen .plaza-goal {top:calc(48px + env(safe-area-inset-top));}
-.game-play-screen .game-quality-options {top:calc(46px + env(safe-area-inset-top));}
-.game-play-screen .regional-health {top:calc(47px + env(safe-area-inset-top));}
 @media (max-width:620px) {
-  .game-session-name,.game-session-bar .journal-trigger span {display:none;}
+  .game-session-name {display:none;}
   .game-session-bar {gap:4px;}
 }
 @media (max-width:360px) {
@@ -632,4 +591,55 @@ img {
   .game-inventory header .game-player-counters > span {gap:4px;padding-inline:5px;}
   .game-inventory h2 svg {display:none;}
   .inventory-equipped .inventory-card-heading {flex-wrap:wrap;}
+}
+
+.game-hud-dock {
+  position:absolute; z-index:4; top:calc(59px + env(safe-area-inset-top));
+  left:max(10px,env(safe-area-inset-left)); right:max(10px,env(safe-area-inset-right));
+  display:flex; justify-content:space-between; align-items:flex-start; gap:12px;
+  pointer-events:none;
+}
+.game-hud-guide {display:grid; justify-items:start; gap:7px; min-width:0; max-width:min(244px,61%);}
+.game-hud-utility {display:flex; align-items:center; gap:7px; flex:none;}
+.game-play-screen .game-backpack-trigger {
+  display:grid; place-items:center; width:60px; height:60px; border-radius:16px;
+  pointer-events:auto; touch-action:manipulation;
+  border-color:#9be7dd; color:#eaffff;
+  background:linear-gradient(145deg,#246480,#10344d);
+}
+.game-joystick {width:132px;height:132px;}
+@media (max-height:345px) {
+  .game-hud-dock {top:calc(55px + env(safe-area-inset-top));}
+  .game-hud-guide {gap:4px;}
+  .game-hud-guide .plaza-goal {font-size:12px;padding:5px 7px;}
+  .game-play-screen .game-backpack-trigger {width:49px;height:49px;}
+  .game-joystick {width:96px;height:96px;}
+}
+@media (max-width:425px) {
+  .regional-health {gap:4px;padding-inline:6px;}
+  .regional-health meter {width:36px;}
+}
+
+.game-session-dialog {
+  position:fixed; inset:0; margin:auto; padding:16px;
+  width:min(92vw,420px); max-height:calc(92dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow:auto; overscroll-behavior:contain;
+  color:#efffff; background:linear-gradient(145deg,#193f55,#10283c);
+  border:2px solid #75bfcd; border-radius:20px; font:700 16px system-ui,sans-serif;
+}
+.game-session-dialog::backdrop {background:#061424c4;}
+.game-session-dialog h2 {display:flex; align-items:center; justify-content:center; gap:8px; margin:0 0 14px; font-size:22px;}
+.game-session-dialog button {
+  min-height:48px; padding:6px 12px; display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  border:1px solid #6898ab; border-radius:10px; background:#194259; color:#e8fbff;
+  font:inherit; cursor:pointer; touch-action:manipulation;
+}
+.game-session-dialog .session-sound {width:100%; margin-bottom:12px;}
+.session-quality {display:flex; flex-wrap:wrap; gap:6px; border:0; margin:0 0 12px;}
+.session-quality legend {margin:0 0 6px;color:#c8e4eb;}
+.game-session-dialog button[aria-pressed="true"] {border-color:#a2e5cf;background:#185747;}
+.game-session-dialog .session-exit {color:#ffd8c0;background:#46343b;}
+.game-session-dialog .session-resume {
+  display:flex; width:100%; margin-top:10px; min-height:54px;
+  color:#e6fff1; border-color:#8ae4b5; background:#1c684f;
 }

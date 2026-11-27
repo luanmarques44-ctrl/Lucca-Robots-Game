@@ -8,7 +8,6 @@ import { playGameSound, playPowerSound, soundEffectsEnabled, toggleSoundEffects,
 import {buildLairMarkers,lairs,regionalGuides,regionalEncounter,retreatRadius} from './lib/regional-bosses';
 import port from './data/port-quest.json';
 import {buildPortQuest,crossesFlightRing} from './lib/port-quest';
-import {MissionJournal} from './components/MissionJournal';
 import quest from './data/tower-quest.json';
 import {actAtTower, buildTowerQuest, collectGear} from './lib/tower-quest';
 import {buildCityLagoon, bridgeFloor} from './lib/city-lagoon';
@@ -46,6 +45,7 @@ const CLASSES = {
 const coinFormat = new Intl.NumberFormat('pt-BR');
 const BAG_CAPACITY = 24;
 type InventoryAction = { type:'equip'|'sell'; uid:string };
+type SessionPanel = 'pause' | 'settings' | 'inventory' | null;
 const expNeed = (l: number) => Math.floor(55*Math.pow(l,1.45));
 
 const RARITIES=[
@@ -562,6 +562,30 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     const loop=(timestamp: number)=>{
       raf=requestAnimationFrame(loop);
       if (document.hidden) return;
+      const inp=inputRef.current;
+      const exploring = !!adventure && plazaStage === 'lit';
+      if (exploring && inp.pinRequest !== null) {pin=inp.pinRequest;inp.pinRequest=null;}
+      const inventoryActions:InventoryAction[] = inp.inventoryActions.splice(0);
+      for (const {type,uid} of inventoryActions) {
+        const item = (G.inventory as Item[]).find(entry=>entry.uid===uid);
+        if (!item) continue;
+        G.inventory=(G.inventory as Item[]).filter(entry=>entry.uid!==uid);
+        if (type==='equip') {
+          const previous=G.equipped[item.slot];
+          G.equipped[item.slot]=item;
+          if (previous) G.inventory=[...G.inventory,previous];
+          playGameSound('collect',.55);
+        } else {
+          G.zen+=Math.floor((item.atk+item.def)*6*(1+item.plus));
+          playGameSound('collect',.68);
+        }
+      }
+      if (inp.mapOpen || inp.readingTower || inp.panel) {
+        previousFrame=0;
+        batteryTarget=0;
+        checkpoint();
+        return;
+      }
       const mode = qualityRef.current;
       display.configure(mode);
       if (mode === 'battery') {
@@ -574,9 +598,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       const dt=Math.min(ms/1000,0.05);
       clock.elapsedTime += dt;
       frameN++;
-      const now=clock.elapsedTime,inp=inputRef.current,keys=inp.keys;
-      const exploring = !!adventure && plazaStage === 'lit';
-      if (exploring && inp.pinRequest !== null) {pin=inp.pinRequest;inp.pinRequest=null;}
+      const now=clock.elapsedTime,keys=inp.keys;
       if(exploring && grounded && inp.towerAction) {
         const action:'guide'|'chest'=inp.towerAction;
         if(near(quest[action],2.55)){
@@ -593,25 +615,6 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         }
       }
       inp.towerAction=null;
-      const inventoryActions:InventoryAction[] = inp.inventoryActions.splice(0);
-      for (const {type,uid} of inventoryActions) {
-        const item = (G.inventory as Item[]).find(entry=>entry.uid===uid);
-        if (!item) continue;
-        G.inventory=(G.inventory as Item[]).filter(entry=>entry.uid!==uid);
-        if (type==='equip') {
-          const previous=G.equipped[item.slot];
-          G.equipped[item.slot]=item;
-          if (previous) G.inventory=[...G.inventory,previous];
-          playGameSound('collect',.55);
-        } else {
-          G.zen+=Math.floor((item.atk+item.def)*6*(1+item.plus));
-          playGameSound('collect',.68);
-        }
-      }
-      if (inp.mapOpen || inp.readingTower || inp.readingJournal || inp.inventoryOpen) {
-        checkpoint();
-        return;
-      }
       if (inp.travel) {
         inp.travel=false;
         const from=portalAt(player.position.x,player.position.z);
@@ -1085,7 +1088,7 @@ function Controls({inputRef,hud,clsId,plazaMode,exploring}: {plazaMode: boolean,
   const sb=(icon: IconName,style: React.CSSProperties,onD: ()=>void,cdV: number,label?: string)=>(<button aria-label={label} onPointerDown={e=>{e.stopPropagation();onD();}} onClick={e=>{if(e.detail===0)onD();}} style={{position:'absolute',borderRadius:'50%',color:'#fff',fontWeight:900,touchAction:'none',zIndex:3,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden',...style}}><GameIcon name={icon} size={Number(style.fontSize)||22}/>{cdV>0.05&&<div style={{position:'absolute',inset:0,background:'#000a',display:'flex',alignItems:'center',justifyContent:'center',fontSize:15,fontWeight:900}}>{cdV.toFixed(1)}</div>}</button>);
   return(<>
     <div onPointerDown={lS} onPointerMove={lM} onPointerUp={lE} onPointerCancel={lE} onLostPointerCapture={lE} style={{position:'absolute',inset:0,touchAction:'none',zIndex:1}}/>
-    <div ref={baseRef} onPointerDown={jS} onPointerMove={jM} onPointerUp={jE} onPointerCancel={jE} onLostPointerCapture={jE} style={{position:'absolute',left:18,bottom:22,width:132,height:132,borderRadius:'50%',background:'radial-gradient(circle,#ffffff28,#00000060)',border:'2px solid #ffffff50',touchAction:'none',zIndex:3}}>
+    <div className="game-joystick" ref={baseRef} onPointerDown={jS} onPointerMove={jM} onPointerUp={jE} onPointerCancel={jE} onLostPointerCapture={jE} style={{position:'absolute',left:18,bottom:22,borderRadius:'50%',background:'radial-gradient(circle,#ffffff28,#00000060)',border:'2px solid #ffffff50',touchAction:'none',zIndex:3}}>
       <div style={{position:'absolute',left:'50%',top:'50%',width:50,height:50,marginLeft:-25,marginTop:-25,borderRadius:'50%',background:'radial-gradient(circle,#ffcc33,#aa7700)',border:'2px solid #fff8',transform:`translate(${knob.x}px,${knob.y}px)`,boxShadow:'0 2px 8px #000a'}}/>
     </div>
     <button className="game-run-button" aria-label="Correr" aria-pressed={sprint} onClick={()=>{
@@ -1291,10 +1294,43 @@ const canNarrate = () => typeof window.SpeechSynthesisUtterance === 'function' &
 function narrateLumi(line: string) {
   if (!canNarrate()) return;
   window.speechSynthesis.cancel();
+  if (window.speechSynthesis.paused) window.speechSynthesis.resume();
   const speech = new SpeechSynthesisUtterance(line);
   speech.lang = 'pt-BR';
   speech.rate = 0.9;
   window.speechSynthesis.speak(speech);
+}
+
+function SessionDialog({mode,quality,effectsEnabled,onQuality,onSound,onResume,onExit}:{
+  mode:'pause'|'settings'; quality:Quality; effectsEnabled:boolean;
+  onQuality:(quality:Quality)=>void; onSound:()=>void; onResume:()=>void; onExit:()=>void;
+}) {
+  const dialog=useRef<HTMLDialogElement>(null);
+  const paused=mode==='pause';
+  useEffect(()=>{dialog.current?.showModal();},[]);
+  function resume() {
+    dialog.current?.close();
+    onResume();
+  }
+  return <dialog ref={dialog} className="game-session-dialog" aria-label={paused?'Jogo pausado':'Configurações'}
+    onCancel={event=>{event.preventDefault();resume();}}
+    onKeyDown={event=>event.stopPropagation()} onKeyUp={event=>event.stopPropagation()}>
+    <h2><GameIcon name={paused?'pause':'settings'} size={24}/> {paused?'Jogo pausado':'Configurações'}</h2>
+    {!paused&&<>
+      <button type="button" className="session-sound" aria-label="Efeitos sonoros" aria-pressed={effectsEnabled} onClick={onSound}>
+        <GameIcon name={effectsEnabled?'volume':'muted'} size={22}/> Som
+      </button>
+      <fieldset className="session-quality">
+        <legend>Qualidade gráfica</legend>
+        {qualities.map(value=><button type="button" key={value} aria-pressed={quality===value}
+          onClick={()=>onQuality(value)}>{qualityNames[value]}</button>)}
+      </fieldset>
+      <button type="button" className="session-exit" onClick={onExit}><GameIcon name="exit" size={22}/> Sair da partida</button>
+    </>}
+    <button type="button" className="session-resume" aria-label="Voltar ao jogo" autoFocus onClick={resume}>
+      <GameIcon name="play" size={paused?37:25}/> Voltar ao jogo
+    </button>
+  </dialog>;
 }
 
 function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quality)=>void,profile: Profile, clsId: ClassId, onBack: ()=>void, onProgress: (run: SavedRun)=>void}){
@@ -1303,32 +1339,35 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     xp: profile.xp, coins: profile.coins, bossProgress: profile.bossProgress,
     missions:profile.missions, world:profile.world, currentZone:profile.currentZone,
   });
-  const inputRef=useRef({sprint:false,readingJournal:false,readingTower:false,towerAction:null as "guide"|"chest"|null,mapOpen:false,travel:false,pinRequest:null as number|null,cancelGlide:false,mx:0,my:0,lookDX:0,lookDY:0,looking:false,dismissedCelebration:profile.world.stage==="lit",jump:0,interact:false,continueDialogue:false,punches:0,skill1:false,skill2:false,inventoryOpen:false,inventoryActions:[] as InventoryAction[],summonBoss:false,keys:{} as Record<string,boolean>});
+  const inputRef=useRef({sprint:false,panel:null as SessionPanel,readingTower:false,towerAction:null as "guide"|"chest"|null,mapOpen:false,travel:false,pinRequest:null as number|null,cancelGlide:false,mx:0,my:0,lookDX:0,lookDY:0,looking:false,dismissedCelebration:profile.world.stage==="lit",jump:0,interact:false,continueDialogue:false,punches:0,skill1:false,skill2:false,inventoryActions:[] as InventoryAction[],summonBoss:false,keys:{} as Record<string,boolean>});
   const hudRef=useRef<any>(null),sizeRef=useRef({w:360,h:640}),overlayRef=useRef<HTMLCanvasElement>(null);
-  const[hud,setHud]=useState<any>(null);const[showInv,setShowInv]=useState(false);
+  const[hud,setHud]=useState<any>(null);
+  const[panel,setPanel]=useState<SessionPanel>(null);
   const quality = profile.quality;
   const qualityRef = useRef<Quality>(quality);
   qualityRef.current = quality;
-  const[showQ,setShowQ]=useState(false);
   const[effectsEnabled,setEffectsEnabled]=useState(soundEffectsEnabled);
   const plazaMode=true;
   const [celebrationDismissed, setCelebrationDismissed] = useState(profile.world.stage==="lit");
   const [mapOpen,setMapOpen]=useState(false);
   const [towerDialog,setTowerDialog]=useState(false);
-  const [journalOpen,setJournalOpen]=useState(false);
   const [guideLine,setGuideLine]=useState<(typeof regionalGuides)[number]|null>(null);
-  const journalTrigger=useRef<HTMLButtonElement>(null);
   const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; x:number;z:number;regionalGuide:number;nearPortal:number;nearGuide:boolean;nearChest:boolean;gliding:boolean;airborne:boolean;airSpent:boolean;fuel:number;guide:JourneyGuide|null;guideHeading:ReturnType<typeof getGuideHeading>|null; talking: boolean; canTalk: boolean } | undefined : undefined;
-  function toggleInventory() {
+  function changePanel(open:SessionPanel) {
     const input=inputRef.current;
-    const open=!input.inventoryOpen;
-    Object.assign(input,{inventoryOpen:open,keys:{},mx:0,my:0,lookDX:0,lookDY:0,
+    Object.assign(input,{panel:open,keys:{},mx:0,my:0,lookDX:0,lookDY:0,
       looking:false,jump:0,punches:0,skill1:false,skill2:false});
-    setShowInv(open);
+    setPanel(open);
+    if (canNarrate()) {
+      const voice=window.speechSynthesis;
+      if (open && voice.speaking) voice.pause();
+      if (!open && voice.paused) voice.resume();
+    }
   }
   useEffect(()=>{
     const dn=(event: KeyboardEvent)=>{
       const key=event.key.toLowerCase();
+      if (inputRef.current.panel || inputRef.current.mapOpen) return;
       inputRef.current.keys[key]=true;
       if (key===' ') {
         if (!event.repeat) inputRef.current.jump++;
@@ -1336,7 +1375,8 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
       }
       if (key==='j'&&!event.repeat) inputRef.current.punches++;
       if (!event.repeat && ['w','a','s','d',' ','j','k','l'].includes(key)) unlockGameAudio();
-      if (key==='i'&&!event.repeat) toggleInventory();
+      if (key==='i'&&!event.repeat) changePanel('inventory');
+      if (key==='p'&&!event.repeat) changePanel('pause');
     };
     const up=(e: KeyboardEvent)=>{inputRef.current.keys[e.key.toLowerCase()]=false;};
     window.addEventListener('keydown',dn);window.addEventListener('keyup',up);
@@ -1346,11 +1386,6 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   const dialogue = plazaHud?.stage === 'return' ? lumiLines.return : lumiLines.arrival;
   useEffect(() => () => { if (canNarrate()) window.speechSynthesis.cancel(); }, []);
   const celebrating = plazaHud?.stage === 'lit' && !celebrationDismissed;
-  function toggleJournal(open:boolean) {
-    Object.assign(inputRef.current,{readingJournal:open,keys:{},mx:0,my:0,lookDX:0,lookDY:0,jump:0});
-    setJournalOpen(open);
-    if(!open)journalTrigger.current?.focus({preventScroll:true});
-  }
   const exploring = plazaHud?.stage==='lit' && !celebrating;
   const {portals,pin,tower}=profile.world;
   const towerLine=tower.stage==='offer'?quest.offer:tower.stage==='turnIn'||tower.stage==='chest'?quest.turnIn:tower.stage==='done'?quest.done:quest.collect;
@@ -1366,7 +1401,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   const regionalBoss=[5,8,7,1,2].indexOf(currentRegion??-1);
   const guide=plazaHud?.guide;
   const guideHeading=plazaHud?.guideHeading;
-  const showHeading=guide&&guideHeading&&!plazaHud?.talking&&!towerDialog&&!mapOpen&&!journalOpen&&!guideLine;
+  const showHeading=guide&&guideHeading&&!plazaHud?.talking&&!towerDialog&&!mapOpen&&!panel&&!guideLine;
   let explorationGoal=guide?.label??'Explore o mapa';
   if(!guide&&regionalBoss>=0&&!profile.bossProgress.regional.includes(regionalBoss)&&
      (regionalBoss!==3||tower.stage==='done')&&(regionalBoss!==1||profile.world.portRings===port.rings.length)){
@@ -1377,9 +1412,9 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   return(<div className="game-play-screen" onPointerDownCapture={unlockGameAudio} style={{position:'fixed',inset:0,overflow:'hidden',background:'#7bceef'}}>
     <Scene3D clsId={clsId} inputRef={inputRef} hudRef={hudRef} overlayRef={overlayRef} sizeRef={sizeRef} qualityRef={qualityRef} plazaMode={plazaMode} progress={progress} onProgress={onProgress}/>
     <canvas ref={overlayRef} style={{position:'absolute',inset:0,zIndex:2,pointerEvents:'none'}}/>
-    {(hud?.bossActive||hud?.enemyNearby)&&<div className="regional-health"><GameIcon name="shield" size={18}/>
-      <meter aria-label="Vida do robô" min={0} max={hud.maxHp} value={Math.max(0,hud.hp)}/></div>}
     {hud?.debugReport&&<output className="game-debug">{hud.debugReport}</output>}
+    <div className="game-hud-dock">
+    <div className="game-hud-guide">
     {plazaMode ? <div className="plaza-goal">
       <strong>{exploring?regionNames[regionAt(plazaHud.x,plazaHud.z)]:'Praça do Farol'}</strong>
       <div className="mission-guidance">
@@ -1397,15 +1432,21 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     </div> : <HUD hud={hud} clsId={clsId}/>}
     {exploring&&!towerDialog&&!guideLine&&<AdventureMap x={plazaHud.x} z={plazaHud.z} visited={profile.world.explored} pin={pin} open={mapOpen}
       onPin={id=>{inputRef.current.pinRequest=id;}} onOpen={value=>{Object.assign(inputRef.current,{mapOpen:value,keys:{},mx:0,my:0,lookDX:0,lookDY:0,jump:0});setMapOpen(value);}}/>}
+    </div>
+    <div className="game-hud-utility">
+    {(hud?.bossActive||hud?.enemyNearby)&&<div className="regional-health"><GameIcon name="shield" size={18}/>
+      <meter aria-label="Vida do robô" min={0} max={hud.maxHp} value={Math.max(0,hud.hp)}/></div>}
+      <button type="button" className="game-toolbar-button game-backpack-trigger" onClick={()=>changePanel('inventory')}
+        aria-haspopup="dialog" aria-label="Inventário"><GameIcon name="backpack" size={32}/></button>
+    </div>
+    </div>
     {clsId==='ostronauti' && exploring && plazaHud.airborne && !mapOpen && <div className="adventure-flight"><GameIcon name={plazaHud.gliding?'wind':'rocket'}/><meter aria-label="Energia do jato" min={0} max={1} value={plazaHud.fuel}/></div>}
     {canTravel&&!towerDialog&&!mapOpen&&!guideLine&&plazaHud.regionalGuide<0&&<button className="plaza-talk" onClick={()=>{inputRef.current.travel=true;narrateLumi('Vamos para '+regionNames[dest]);}}><GameIcon name="orbit"/> {regionNames[dest]}</button>}
-    {!mapOpen&&!journalOpen&&!showInv&&!guideLine&&!towerDialog&&!plazaHud?.talking&&!celebrating&&<Controls inputRef={inputRef} hud={hud} clsId={clsId} plazaMode={plazaMode} exploring={exploring}/>}
+    {!mapOpen&&!panel&&!guideLine&&!towerDialog&&!plazaHud?.talking&&!celebrating&&<Controls inputRef={inputRef} hud={hud} clsId={clsId} plazaMode={plazaMode} exploring={exploring}/>}
     {exploring&&!mapOpen&&!towerDialog&&plazaHud.nearGuide&&!(plazaHud.nearChest&&tower.stage==='chest')&&
       <button className="plaza-talk" onClick={openTowerDialog}><GameIcon name="speech" size={22}/> Falar com Tico</button>}
     {exploring&&!mapOpen&&!towerDialog&&plazaHud.nearChest&&tower.stage==='chest'&&
       <button className="plaza-talk" onClick={()=>{inputRef.current.towerAction='chest';}}><GameIcon name="backpack" size={22}/> Abrir baú</button>}
-    {journalOpen&&<MissionJournal world={profile.world} onClose={()=>toggleJournal(false)} onVoice={narrateLumi}
-      onPin={id=>{inputRef.current.pinRequest=id;}}/>}
     {exploring&&!mapOpen&&!towerDialog&&!guideLine&&!hud?.bossActive&&plazaHud.regionalGuide>=0&&
       <button className="plaza-talk" onClick={()=>{
         const guide=regionalGuides[plazaHud.regionalGuide];
@@ -1451,26 +1492,25 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
         }}><GameIcon name="clock"/> Encontrar a torre</button>
       </div>
     </section>}
-    {showInv&&<InventoryPanel profile={profile} onAction={action=>inputRef.current.inventoryActions.push(action)} onClose={toggleInventory}/>}
+    {panel==='inventory'&&<InventoryPanel profile={profile}
+      onAction={action=>inputRef.current.inventoryActions.push(action)} onClose={()=>changePanel(null)}/>}
+    {(panel==='pause'||panel==='settings')&&<SessionDialog mode={panel} quality={quality} effectsEnabled={effectsEnabled}
+      onQuality={onQuality} onResume={()=>changePanel(null)} onExit={onBack} onSound={()=>{
+        const enabled=toggleSoundEffects();
+        setEffectsEnabled(enabled);
+        if (enabled) {unlockGameAudio();playGameSound('collect',.65);}
+      }}/>}
     <div className="game-session-bar">
       <PlayerCounters level={profile.level} coins={profile.coins}/>
       <span className="game-session-name" style={{color:c.glow}}>{c.name}</span>
       <div className="game-session-spacer"/>
-      {plazaMode&&!celebrating&&!towerDialog&&!guideLine&&!plazaHud?.talking&&<button ref={journalTrigger} className="game-toolbar-button journal-trigger"
-        aria-label="Diário de Missões" onClick={()=>toggleJournal(true)}><GameIcon name="check" size={19}/> <span>Diário</span></button>}
-      <button className="game-toolbar-button" onClick={()=>setShowQ(v=>!v)} aria-expanded={showQ} aria-label="Configurações"><GameIcon name="settings"/></button>
-      <button className="game-toolbar-button" onClick={toggleInventory} aria-haspopup="dialog" aria-label="Inventário"><GameIcon name="backpack"/></button>
-      <button onClick={onBack} className="game-toolbar-button">Sair</button>
+      <button type="button" className="game-toolbar-button" onClick={()=>changePanel('pause')} aria-haspopup="dialog" aria-label="Pausar">
+        <GameIcon name="pause" size={24}/>
+      </button>
+      <button type="button" className="game-toolbar-button" onClick={()=>changePanel('settings')} aria-haspopup="dialog" aria-label="Configurações">
+        <GameIcon name="settings" size={24}/>
+      </button>
     </div>
-    {showQ&&<div className="game-quality-options" role="group" aria-label="Configurações de jogo">
-      <button type="button" className="game-toolbar-button game-sound-toggle" aria-label="Efeitos sonoros"
-        aria-pressed={effectsEnabled} onClick={()=>{
-          const enabled=toggleSoundEffects();
-          setEffectsEnabled(enabled);
-          if (enabled) {unlockGameAudio();playGameSound('collect',.65);}
-        }}><GameIcon name={effectsEnabled?'volume':'muted'} size={22}/></button>
-      {qualities.map(q=><button key={q} className="game-toolbar-button" aria-pressed={quality===q} onClick={()=>{onQuality(q);setShowQ(false);}}>{qualityNames[q]}</button>)}
-    </div>}
     {!plazaMode&&<div className="game-keyboard-help">Arraste para girar a câmera · J ataca · K/L habilidades · I inventário · Shift corre</div>}
   </div>);
 }
