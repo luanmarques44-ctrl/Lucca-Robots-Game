@@ -7,7 +7,7 @@ import tower from '../data/tower-quest.json';
 export function activeMission(world:Profile['world']) {
   const mission=(icon:IconName,title:string,goal:string,voice:string,region:number|null)=>({icon,title,goal,voice,region});
   if(world.stage!=='lit') {
-    const objective={arrival:'Fale com a Lumi',cell:'Use o jato para pegar a célula',return:'Leve a célula até a Lumi'}[world.stage];
+    const objective={arrival:'Fale com a Lumi',cell:'Pegue a célula com um salto duplo',return:'Leve a célula até a Lumi'}[world.stage];
     return mission('bolt','Praça do Farol',objective,objective,null);
   }
   if(world.tower.stage!=='done') {

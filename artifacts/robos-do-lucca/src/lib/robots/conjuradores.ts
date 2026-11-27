@@ -136,10 +136,12 @@ export function buildConjurador(temporal:boolean){
     return spark;
   });
   rig.finish();
-  return {root,animate(dt:number,t:number,speed:number,grounded:boolean,landing:number,punch:number,special:number){
+  return {root,animate(dt:number,t:number,speed:number,grounded:boolean,landing:number,punch:number,special:number,_driving:boolean,running:boolean,airMotion:number){
     rig.animate(dt,t,speed,grounded,landing,punch,special);
-    cape.rotation.x=.19+speed*.27+(grounded?0:.24)+Math.sin(t*4)*.042;
-    cape.rotation.z=Math.sin(t*3)*(.04+speed*.045);
+    const flow=(running&&speed>.18?.24:0)+(grounded?0:.20)+airMotion*.23;
+    const worldTilt=.16+speed*.19+flow+Math.sin(t*4)*.029;
+    cape.rotation.x=Math.max(.11,worldTilt-body.rotation.x);
+    cape.rotation.z=Math.sin(t*3)*(.033+speed*.031);
     if(hands)hands.rotation.z=-t*.8;
     effects.visible=special>.03;
     effects.rotation.y=t*2.2;

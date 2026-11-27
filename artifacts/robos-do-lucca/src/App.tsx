@@ -1,6 +1,6 @@
 import { robotPortraitUrl } from './data/robot-portraits';
 import {buildContactShadow,finishRobot} from './lib/robots/finish';
-import {actions,inPowerRange} from './data/robot-actions';
+import {actions,inPowerRange,launchSpeed} from './data/robot-actions';
 import {buildActionEffects} from './lib/robots/action-effects';
 import { robotModels } from './lib/robots';
 import { hardheadDamage, hardheadShield } from './lib/cabeca-dura';
@@ -404,7 +404,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     const powerFx=buildActionEffects(), jumpFx=buildActionEffects();
     scene.add(powerFx.root,jumpFx.root);
     const kit=actions[clsId];
-    let slowUntil=0, airborneBoost=false, specialPose=0, dashTime=0;
+    let slowUntil=0, airborneBoost=false, airMotion=0, specialPose=0, dashTime=0;
     const dashVector=new THREE.Vector2();
 
 
@@ -593,7 +593,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
           player.position.set(target.x,adventure!.floor(target.x,target.z),target.z);
           stepDistance=0;
           playGameSound('portal');
-          camAnchor.copy(player.position); vy=0;jetTime=0;gliding=false;airborneBoost=false;dashTime=0;
+          camAnchor.copy(player.position); vy=0;jetTime=0;jetUsed=false;gliding=false;airborneBoost=false;airMotion=0;dashTime=0;
           lastPositionTime=-Infinity;
         }
       }
@@ -642,7 +642,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       const celebrating = plazaMode && plazaStage === 'lit' && !inp.dismissedCelebration;
       if (talking || celebrating || inp.mapOpen) {
         mx2 = my2 = 0;
-        inp.jump = false;
+        inp.jump = 0;
       }
       const activeSteering = Math.hypot(mx2, my2) > 0.10;
       const orbitDelta = ((keys.arrowleft ? 1 : 0) - (keys.arrowright ? 1 : 0)) * 1.6 * dt - inp.lookDX * 0.005;
@@ -667,7 +667,8 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       const up=-my2,ri=mx2,fwd={x:-Math.sin(viewYaw),z:-Math.cos(viewYaw)},rgt={x:Math.cos(viewYaw),z:-Math.sin(viewYaw)};
       let dx=fwd.x*up+rgt.x*ri,dz=fwd.z*up+rgt.z*ri;const len=Math.hypot(dx,dz),moving=activeSteering;
       const running = inp.sprint || keys['shift'] || ((astronaut || (clsId==='espinhoso' && !boss)) && Math.hypot(inp.mx, inp.my) > 0.84);
-      const movementSpeed = gliding ? 14 : (running ? kit.run : 6.4)*THREE.MathUtils.clamp(len,0,1);
+      const airborneCarry=grounded?0:kit.air.carry*airMotion;
+      const movementSpeed = gliding ? 14 : ((running ? kit.run : 6.4)+airborneCarry)*THREE.MathUtils.clamp(len,0,1);
       if (moving) {
         dx /= len;
         dz /= len;
@@ -677,8 +678,9 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       dashTime=Math.max(0,dashTime-dt);
       const moveX=dashing?dashVector.x*16*dt:moving?dx*movementSpeed*dt:0;
       const moveZ=dashing?dashVector.y*16*dt:moving?dz*movementSpeed*dt:0;
-      if (inp.jump) {
-        inp.jump = false;
+      const jumpRequests=Math.min(2,inp.jump);
+      inp.jump=0;
+      for (let press=0;press<jumpRequests;press++) {
         if (grounded) {
           vy = 8.4;
           playGameSound('jump',.70);
@@ -688,14 +690,15 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
           jetUsed = true;
           jetTime = 0.55;
           playGameSound('jet',.66);
-          vy = Math.max(vy, 5.2);
+          vy = Math.max(vy, kit.air.lift);
         } else if (astronaut && exploring) {
           gliding=!gliding;inp.cancelGlide=!gliding;jetTime=0;
         } else if (!astronaut && !airborneBoost) {
           airborneBoost=true;
-          playPowerSound(kit.first.shape);
-          vy=Math.max(vy,kit.air);
-          jumpFx.start(kit.first,player.position,player.rotation.y,1.2);
+          airMotion=1;
+          playPowerSound(kit.air.shape);
+          vy=launchSpeed(vy,kit.air.lift);
+          jumpFx.start(kit.air,player.position,player.rotation.y);
         }
       }
       const thrust = jetTime > 0;
@@ -704,6 +707,8 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       vy = thrust ? Math.min(8, vy + 11 * dt) : vy - 22 * dt;
       if (exploring && jetUsed && jetTime===0 && vy<0 && !inp.cancelGlide) gliding=true;
       if (gliding) vy=Math.max(vy,-1.9);
+      if (airMotion>0 && vy<0 && kit.air.brake>0) vy=Math.max(vy,-(7-4*airMotion*kit.air.brake));
+      airMotion=Math.max(0,airMotion-dt*(kit.air.brake>0 ? 1.2 : 2.6));
       const wasGrounded = grounded;
       const previousX = player.position.x, previousZ = player.position.z;
       const impactSpeed = -vy;
@@ -764,12 +769,12 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
           if (!fellIntoLava && impactSpeed>2.5) playGameSound('land',Math.min(.85,.35+impactSpeed*.035));
         }
         lastSupportY=player.position.y;
-        airborneBoost=false;
+        airborneBoost=false;airMotion=0;
         jetUsed = false; gliding=false;inp.cancelGlide=false;
         jetTime = 0;
       }
       const walked = Math.hypot(player.position.x-previousX,player.position.z-previousZ);
-      const rolling=clsId==='espinhoso'&&exploring&&running&&!boss;
+      const rolling=clsId==='espinhoso'&&running&&!boss;
       if (grounded && wasGrounded && !fellIntoLava && !dashing && !rolling && moving && walked>.01) {
         stepDistance+=walked;
         const stride=running?2.05:1.82;
@@ -802,7 +807,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         if(atPort&&!enteredPort&&portRings===0)narrateLumi(port.instructions);
         enteredPort=atPort;
         const ring=port.rings[portRings];
-        if(atPort&&jetUsed&&ring&&crossesFlightRing(lastPortPosition,player.position,ring)){
+        if(atPort&&(jetUsed||airborneBoost)&&ring&&crossesFlightRing(lastPortPosition,player.position,ring)){
           portRings++;
           playGameSound(portRings===port.rings.length?'success':'collect');
           addF(ring.x,ring.y+1.2,ring.z,portRings+'/'+port.rings.length,'#44f7c5',true);
@@ -810,7 +815,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
             G.zen+=port.reward;
             narrateLumi('Pista acesa! Você ganhou '+port.reward+' moedas.');
           }else{
-            narrateLumi('Anel aceso! Pouse para recarregar o jato.');
+            narrateLumi('Anel aceso! Pouse antes de saltar para o próximo.');
           }
         }
         portScene?.update(portRings,now,atPort);
@@ -825,10 +830,10 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       }
       const cz=getZoneAt(player.position.x,player.position.z);
       if(!plaza && cz.id!==G.zoneId){G.zoneId=cz.id;G.visitedZones.add(cz.id);addF(player.position.x,3.4,player.position.z,cz.name,cz.color,false);(scene.fog as THREE.FogExp2).color.setHex(cz.fog);hemi.color.setHex(cz.amb);checkMission();}
-      const driving=clsId==='espinhoso' && exploring && moving && running && grounded && !boss;
+      const driving=clsId==='espinhoso' && moving && running && grounded && !boss;
       model.animate({dt,time:now,speed:moving ? movementSpeed/10 : 0,grounded,landing,
         punch:punchSide*punchAnimation/0.22,special:specialPose/.48,
-        shieldSeconds,shieldImpact,running,thrust,rising:vy>0,gliding,
+        shieldSeconds,shieldImpact,running,thrust,rising:vy>0,gliding,airMotion,
         driving});
       const terrain=exploring?walkingHeight(player.position.x,player.position.z):0;
       const support=grounded||Math.abs(lastSupportY-terrain)<.15?lastSupportY:terrain;
@@ -993,7 +998,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         hudRef.current={debugReport,hp:G.hp,maxHp:G.maxHp,mp:G.mp,maxMp:G.maxMp,level:G.level,exp:G.exp,expNeed:expNeed(G.level),zen:progress.current.coins,zoneName:cz.name,zoneColor:cz.color,mission:{text:m.text,progress:mp_,target:m.type==='zone'?1:m.target},cds:{...cds},ready:{s1:G.mp>=12,s2:G.mp>=24},inventory:[...G.inventory],equipped:{...G.equipped},enemyNearby,shieldSeconds,bossActive:!!(boss&&boss.active),bossIdx:G.bossIdx};}
       if (plaza && hudRef.current) {
         hudRef.current.plaza = {
-          stage: plazaStage, x:player.position.x,z:player.position.z,regionalGuide:exploring&&grounded?regionalGuides.findIndex(guide=>near(guide,2.5)):-1,nearPortal,nearGuide:exploring&&grounded&&near(quest.guide,2.55),nearChest:exploring&&grounded&&near(quest.chest,2.55),gliding,airborne:!grounded,fuel:jetUsed?jetTime/0.55:1,
+          stage: plazaStage, x:player.position.x,z:player.position.z,regionalGuide:exploring&&grounded?regionalGuides.findIndex(guide=>near(guide,2.5)):-1,nearPortal,nearGuide:exploring&&grounded&&near(quest.guide,2.55),nearChest:exploring&&grounded&&near(quest.chest,2.55),gliding,airborne:!grounded,airSpent:jetUsed||airborneBoost,fuel:jetUsed?jetTime/0.55:1,
           talking,
           canTalk: grounded && Math.hypot(player.position.x - plaza.npc.x, player.position.z - plaza.npc.z) < 2.7,
         };
@@ -1004,7 +1009,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     const pause = () => {
       checkpoint(true);
       Object.assign(inputRef.current,{keys:{},mx:0,my:0,lookDX:0,lookDY:0,looking:false,
-        punches:0,jump:false,skill1:false,skill2:false,interact:false,continueDialogue:false});
+        punches:0,jump:0,skill1:false,skill2:false,interact:false,continueDialogue:false});
       previousFrame=0; batteryTarget=0; display.reset();
       if (canNarrate()) window.speechSynthesis.cancel();
     };
@@ -1035,6 +1040,8 @@ function Controls({inputRef,hud,clsId,plazaMode,exploring}: {plazaMode: boolean,
   },[inputRef]);
   const kit=actions[clsId];const cds=hud?.cds||{};
   const fighting=exploring||!plazaMode;
+  const airReady=hud?.plaza?.airborne&&!hud.plaza.airSpent;
+  const airIcon=clsId==='ostronauti'||airReady ? kit.air.icon : 'up';
   const isDefender=clsId==='cabecaDura';
   const shieldActive=isDefender && (hud?.shieldSeconds??0)>0;
   const sb=(icon: IconName,style: React.CSSProperties,onD: ()=>void,cdV: number,label?: string)=>(<button aria-label={label} onPointerDown={e=>{e.stopPropagation();onD();}} onClick={e=>{if(e.detail===0)onD();}} style={{position:'absolute',borderRadius:'50%',color:'#fff',fontWeight:900,touchAction:'none',zIndex:3,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden',...style}}><GameIcon name={icon} size={Number(style.fontSize)||22}/>{cdV>0.05&&<div style={{position:'absolute',inset:0,background:'#000a',display:'flex',alignItems:'center',justifyContent:'center',fontSize:15,fontWeight:900}}>{cdV.toFixed(1)}</div>}</button>);
@@ -1043,10 +1050,10 @@ function Controls({inputRef,hud,clsId,plazaMode,exploring}: {plazaMode: boolean,
     <div ref={baseRef} onPointerDown={jS} onPointerMove={jM} onPointerUp={jE} onPointerCancel={jE} onLostPointerCapture={jE} style={{position:'absolute',left:18,bottom:22,width:132,height:132,borderRadius:'50%',background:'radial-gradient(circle,#ffffff28,#00000060)',border:'2px solid #ffffff50',touchAction:'none',zIndex:3}}>
       <div style={{position:'absolute',left:'50%',top:'50%',width:50,height:50,marginLeft:-25,marginTop:-25,borderRadius:'50%',background:'radial-gradient(circle,#ffcc33,#aa7700)',border:'2px solid #fff8',transform:`translate(${knob.x}px,${knob.y}px)`,boxShadow:'0 2px 8px #000a'}}/>
     </div>
-    {(fighting||isDefender)&&<button className="game-run-button" aria-label="Correr" aria-pressed={sprint} onClick={()=>{
+    <button className="game-run-button" aria-label="Correr" aria-pressed={sprint} onClick={()=>{
       const next=!sprint;
       setSprint(next);inputRef.current.sprint=next;
-    }}><GameIcon name="wind" size={isDefender?27:19}/>{!isDefender&&' Correr'}</button>}
+    }}><GameIcon name="wind" size={27}/></button>
     {fighting&&sb('fist',{right:16,bottom:16,width:92,height:92,fontSize:28,background:'radial-gradient(circle,#ff555588,#7a0000)',border:'3px solid #ff8888'} as React.CSSProperties,()=>inputRef.current.punches++,0,'Soco')}
     {fighting&&isDefender&&<button type="button" className="game-shield-button"
       aria-label={kit.first.name} aria-pressed={shieldActive} data-recharging={!shieldActive&&(cds.s1??0)>0}
@@ -1058,7 +1065,13 @@ function Controls({inputRef,hud,clsId,plazaMode,exploring}: {plazaMode: boolean,
     </button>}
     {fighting&&!isDefender&&sb(kit.first.icon,{right:120,bottom:99,width:72,height:72,fontSize:24,background:hud?.ready?.s1&&(cds.s1||0)<=0.05?'radial-gradient(circle,#ffaa3366,#7a4400)':'#1a1a22',border:'2px solid #ffaa55',opacity:hud?.ready?.s1?1:0.5} as React.CSSProperties,()=>inputRef.current.skill1=true,cds.s1||0,kit.first.name)}
     {fighting&&sb(kit.second.icon,{right:25,bottom:118,width:72,height:72,fontSize:24,background:hud?.ready?.s2&&(cds.s2||0)<=0.05?'radial-gradient(circle,#bb55ff66,#3a0a55)':'#1a1a22',border:'2px solid #cc88ff',opacity:hud?.ready?.s2?1:0.5} as React.CSSProperties,()=>inputRef.current.skill2=true,cds.s2||0,kit.second.name)}
-    {sb(clsId==='ostronauti'?'rocket':'up',{right:fighting?120:18,bottom:16,width:plazaMode?78:70,height:plazaMode?78:70,fontSize:22,background:'radial-gradient(circle,#33ddff44,#0a3a6a)',border:'2px solid #7fd7ffaa'} as React.CSSProperties,()=>inputRef.current.jump=true,0,'Pular · toque de novo no ar para '+kit.airName)}
+    <button type="button" className="game-jump-button" style={{right:fighting?120:18}}
+      aria-label={'Pular · toque de novo no ar para '+kit.air.name}
+      data-boost-ready={!!airReady} data-boost-used={!!hud?.plaza?.airSpent}
+      onPointerDown={event=>{event.stopPropagation();inputRef.current.jump++;}}
+      onClick={event=>{if(event.detail===0)inputRef.current.jump++;}}>
+      <GameIcon name={airIcon} size={30}/>
+    </button>
   </>);
 }
 
@@ -1191,7 +1204,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     xp: profile.xp, coins: profile.coins, bossProgress: profile.bossProgress,
     missions:profile.missions, world:profile.world, currentZone:profile.currentZone,
   });
-  const inputRef=useRef({sprint:false,readingJournal:false,readingTower:false,towerAction:null as "guide"|"chest"|null,mapOpen:false,travel:false,pinRequest:null as number|null,cancelGlide:false,mx:0,my:0,lookDX:0,lookDY:0,looking:false,dismissedCelebration:profile.world.stage==="lit",jump:false,interact:false,continueDialogue:false,punches:0,skill1:false,skill2:false,equipItem:null as string|null,sellItem:null as string|null,summonBoss:false,keys:{} as Record<string,boolean>});
+  const inputRef=useRef({sprint:false,readingJournal:false,readingTower:false,towerAction:null as "guide"|"chest"|null,mapOpen:false,travel:false,pinRequest:null as number|null,cancelGlide:false,mx:0,my:0,lookDX:0,lookDY:0,looking:false,dismissedCelebration:profile.world.stage==="lit",jump:0,interact:false,continueDialogue:false,punches:0,skill1:false,skill2:false,equipItem:null as string|null,sellItem:null as string|null,summonBoss:false,keys:{} as Record<string,boolean>});
   const hudRef=useRef<any>(null),sizeRef=useRef({w:360,h:640}),overlayRef=useRef<HTMLCanvasElement>(null);
   const[hud,setHud]=useState<any>(null);const[showInv,setShowInv]=useState(false);
   const quality = profile.quality;
@@ -1206,13 +1219,13 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   const [journalOpen,setJournalOpen]=useState(false);
   const [guideLine,setGuideLine]=useState<(typeof regionalGuides)[number]|null>(null);
   const journalTrigger=useRef<HTMLButtonElement>(null);
-  const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; x:number;z:number;regionalGuide:number;nearPortal:number;nearGuide:boolean;nearChest:boolean;gliding:boolean;airborne:boolean;fuel:number; talking: boolean; canTalk: boolean } | undefined : undefined;
+  const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; x:number;z:number;regionalGuide:number;nearPortal:number;nearGuide:boolean;nearChest:boolean;gliding:boolean;airborne:boolean;airSpent:boolean;fuel:number; talking: boolean; canTalk: boolean } | undefined : undefined;
   useEffect(()=>{
     const dn=(event: KeyboardEvent)=>{
       const key=event.key.toLowerCase();
       inputRef.current.keys[key]=true;
       if (key===' ') {
-        if (!event.repeat) inputRef.current.jump=true;
+        if (!event.repeat) inputRef.current.jump++;
         event.preventDefault();
       }
       if (key==='j'&&!event.repeat) inputRef.current.punches++;
@@ -1228,7 +1241,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   useEffect(() => () => { if (canNarrate()) window.speechSynthesis.cancel(); }, []);
   const celebrating = plazaHud?.stage === 'lit' && !celebrationDismissed;
   function toggleJournal(open:boolean) {
-    Object.assign(inputRef.current,{readingJournal:open,keys:{},mx:0,my:0,lookDX:0,lookDY:0,jump:false});
+    Object.assign(inputRef.current,{readingJournal:open,keys:{},mx:0,my:0,lookDX:0,lookDY:0,jump:0});
     setJournalOpen(open);
     if(!open)journalTrigger.current?.focus({preventScroll:true});
   }
@@ -1238,7 +1251,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   const portGoal=tower.stage==='done'?activeMission(profile.world):null;
   const towerGoal={offer:'Fale com Tico',collect:'Engrenagens '+tower.gears.length+'/'+quest.gears.length,turnIn:'Volte para Tico',chest:'Abra o baú',done:profile.world.portRings<port.rings.length?'Vá ao Porto Espacial':'Relógio consertado'}[tower.stage];
   function openTowerDialog() {
-    Object.assign(inputRef.current,{readingTower:true,mx:0,my:0,lookDX:0,lookDY:0,jump:false,keys:{}});
+    Object.assign(inputRef.current,{readingTower:true,mx:0,my:0,lookDX:0,lookDY:0,jump:0,keys:{}});
     setTowerDialog(true);
     narrateLumi(towerLine);
   }
@@ -1264,8 +1277,8 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     {hud?.debugReport&&<output className="game-debug">{hud.debugReport}</output>}
     {plazaMode ? <div className="plaza-goal"><strong>{exploring?regionNames[regionAt(plazaHud.x,plazaHud.z)]:'Praça do Farol'}</strong><div>{exploring?<><GameIcon name={returned?'check':portals.includes(1)?'orbit':'clock'}/> {explorationGoal}</>:<><GameIcon name={missionIcon}/> {PLAZA_GOALS[plazaHud?.stage ?? 'arrival']}</>}</div></div> : <HUD hud={hud} clsId={clsId}/>}
     {exploring&&!towerDialog&&!guideLine&&<AdventureMap x={plazaHud.x} z={plazaHud.z} visited={profile.world.explored} pin={pin} open={mapOpen}
-      onPin={id=>{inputRef.current.pinRequest=id;}} onOpen={value=>{Object.assign(inputRef.current,{mapOpen:value,keys:{},mx:0,my:0,lookDX:0,lookDY:0,jump:false});setMapOpen(value);}}/>}
-    {exploring && plazaHud.airborne && !mapOpen && <div className="adventure-flight"><GameIcon name={plazaHud.gliding?'wind':'rocket'}/><meter aria-label="Energia do jato" min={0} max={1} value={plazaHud.fuel}/></div>}
+      onPin={id=>{inputRef.current.pinRequest=id;}} onOpen={value=>{Object.assign(inputRef.current,{mapOpen:value,keys:{},mx:0,my:0,lookDX:0,lookDY:0,jump:0});setMapOpen(value);}}/>}
+    {clsId==='ostronauti' && exploring && plazaHud.airborne && !mapOpen && <div className="adventure-flight"><GameIcon name={plazaHud.gliding?'wind':'rocket'}/><meter aria-label="Energia do jato" min={0} max={1} value={plazaHud.fuel}/></div>}
     {canTravel&&!towerDialog&&!mapOpen&&!guideLine&&plazaHud.regionalGuide<0&&<button className="plaza-talk" onClick={()=>{inputRef.current.travel=true;narrateLumi('Vamos para '+regionNames[dest]);}}><GameIcon name="orbit"/> {regionNames[dest]}</button>}
     {!mapOpen&&!journalOpen&&!guideLine&&!towerDialog&&!plazaHud?.talking&&!celebrating&&<Controls inputRef={inputRef} hud={hud} clsId={clsId} plazaMode={plazaMode} exploring={exploring}/>}
     {exploring&&!mapOpen&&!towerDialog&&plazaHud.nearGuide&&!(plazaHud.nearChest&&tower.stage==='chest')&&
@@ -1277,7 +1290,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     {exploring&&!mapOpen&&!towerDialog&&!guideLine&&!hud?.bossActive&&plazaHud.regionalGuide>=0&&
       <button className="plaza-talk" onClick={()=>{
         const guide=regionalGuides[plazaHud.regionalGuide];
-        Object.assign(inputRef.current,{readingTower:true,keys:{},mx:0,my:0,jump:false});
+        Object.assign(inputRef.current,{readingTower:true,keys:{},mx:0,my:0,jump:0});
         setGuideLine(guide);narrateLumi(guide.line);
       }}><GameIcon name="speech" size={22}/> Conversar</button>}
     {guideLine&&<section className="plaza-dialogue" role="dialog" aria-label="Conversa com o guia">
@@ -1312,7 +1325,10 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
       <div>
         <button className="game-toolbar-button" onClick={()=>{
           inputRef.current.dismissedCelebration=true;
-          setCelebrationDismissed(true);narrateLumi("Siga as luzes até a Torre do Tempo! Na rampa, pule e toque de novo no foguete para planar.");
+          setCelebrationDismissed(true);
+          narrateLumi(clsId==='ostronauti'
+            ? 'Siga as luzes até a Torre do Tempo! Na rampa, toque no foguete duas vezes para planar.'
+            : 'Siga as luzes até a Torre do Tempo! Toque no pulo de novo no ar para usar o seu impulso.');
         }}><GameIcon name="clock"/> Encontrar a torre</button>
       </div>
     </section>}

@@ -75,9 +75,10 @@ export function buildMartelaca(){
     return hammer;
   });
   rig.finish();
-  return {root,animate(dt:number,time:number,speed:number,grounded:boolean,landing:number,punch:number,special:number){
+  return {root,animate(dt:number,time:number,speed:number,grounded:boolean,landing:number,punch:number,special:number,_driving:boolean,running:boolean,airMotion:number){
     rig.animate(dt,time,speed,grounded,landing,punch,special);
-    body.scale.y=1-landing*.045;
+    const spring=grounded&&running&&speed>.18 ? .038*Math.sin(time*20) : 0;
+    body.scale.y=1+spring-landing*.065+airMotion*.083;
     for(const hammer of hammers)hammer.visible=special>.035;
   }};
 }

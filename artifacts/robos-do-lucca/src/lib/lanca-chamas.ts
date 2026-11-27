@@ -121,15 +121,15 @@ export function buildLancaChamas() {
   });
   for(const group of groups)batchRigidPieces(group,group.children.filter((object):object is THREE.Mesh=>object instanceof THREE.Mesh));
   let stride=0, gait=0;
-  return {root,animate(dt:number,time:number,speed:number,grounded:boolean,landing:number,punch:number,special:number){
+  return {root,animate(dt:number,time:number,speed:number,grounded:boolean,landing:number,punch:number,special:number,_driving:boolean,running:boolean,airMotion:number){
     const blend=1-Math.exp(-dt*13);
     const approach=(from:number,to:number)=>THREE.MathUtils.lerp(from,to,blend);
     gait=approach(gait,grounded?speed:0);
     stride+=dt*(5+speed*8)*gait;
     suit.position.y=approach(suit.position.y,Math.abs(Math.sin(stride))*gait*0.055-landing*0.11);
-    suit.rotation.x=approach(suit.rotation.x,gait*0.13+landing*0.19);
+    suit.rotation.x=approach(suit.rotation.x,gait*(running?.26:.13)+landing*.19+airMotion*.11);
     crown.scale.set(1+0.04*Math.cos(time*8),1+0.095*Math.sin(time*10)+special*0.19,1);
-    crown.rotation.z=Math.sin(time*7)*0.09;
+    crown.rotation.z=Math.sin(time*7)*(.09+airMotion*.12);
     for(const {side,shoulder,elbow,hip,knee} of limbs){
       const step=Math.sin(stride)*gait*side;
       const reach=Math.sign(punch)===side?Math.abs(punch):special*0.4;

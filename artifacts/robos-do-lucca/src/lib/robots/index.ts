@@ -10,17 +10,17 @@ import { buildMartelaca } from './martelaca';
 export interface RobotFrame {
   dt:number; time:number; speed:number; grounded:boolean; landing:number;
   punch:number; special:number; shieldSeconds:number; thrust:boolean; rising:boolean;
-  gliding:boolean; driving:boolean; running:boolean; shieldImpact:number;
+  gliding:boolean; driving:boolean; running:boolean; shieldImpact:number; airMotion:number;
 }
 
 type AnimatedModel = {
   root:Group;
-  animate(dt:number,time:number,speed:number,grounded:boolean,landing:number,punch:number,special:number,driving:boolean):void;
+  animate(dt:number,time:number,speed:number,grounded:boolean,landing:number,punch:number,special:number,driving:boolean,running:boolean,airMotion:number):void;
 };
 type PlayerModel = {root:Group; animate(frame:RobotFrame):void};
 function standard(model:AnimatedModel):PlayerModel {
   return {root:model.root,animate(f){
-    model.animate(f.dt,f.time,f.speed,f.grounded,f.landing,f.punch,f.special,f.driving);
+    model.animate(f.dt,f.time,f.speed,f.grounded,f.landing,f.punch,f.special,f.driving,f.running,f.airMotion);
   }};
 }
 

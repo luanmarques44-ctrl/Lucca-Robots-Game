@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Attack } from '../../data/robot-actions';
+import type { MoveVisual } from '../../data/robot-actions';
 
 export function buildActionEffects(){
   const root=new THREE.Group();
@@ -11,10 +11,10 @@ export function buildActionEffects(){
   const fragments=Array.from({length:9},()=>{
     const mesh=new THREE.Mesh(particle,paint);root.add(mesh);return mesh;
   });
-  let current:Attack|null=null, age=0;
+  let current:MoveVisual|null=null, age=0;
   let distance=0;
   root.visible=false;
-  return {root,start(attack:Attack,origin:THREE.Vector3,yaw:number,reach=attack.reach){
+  return {root,start(attack:MoveVisual,origin:THREE.Vector3,yaw:number,reach=attack.reach){
     current=attack; age=0; distance=reach;
     root.position.copy(origin);root.rotation.y=yaw;root.visible=true;
     paint.color.setHex(attack.color);

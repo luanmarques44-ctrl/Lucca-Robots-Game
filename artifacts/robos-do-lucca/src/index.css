@@ -508,6 +508,18 @@ img {
   color:#fff8eb; background:#113d55e8; font:700 12px system-ui; touch-action:manipulation;
 }
 .game-run-button[aria-pressed="true"] {background:#157762; border-color:#b4ffe8;}
+.game-jump-button {
+  position:absolute; bottom:16px; z-index:3;
+  width:78px; height:78px; border-radius:50%; display:grid; place-items:center;
+  border:2px solid #7fd7ffaa; background:radial-gradient(circle,#2d90ac,#0a3a6a);
+  color:#fff; cursor:pointer; touch-action:none;
+}
+.game-jump-button[data-boost-ready="true"] {
+  background:radial-gradient(circle,#207b8d,#15416d);
+  border-color:#fff2b6; box-shadow:0 0 14px #ffee92;
+}
+.game-jump-button[data-boost-used="true"] {border-color:#6eabc5;background:#183f58;}
+
 .game-shield-button {
   position:absolute; right:120px; bottom:99px; z-index:3;
   width:72px; height:72px; display:grid; place-items:center; overflow:hidden;
