@@ -8,7 +8,7 @@ import { playGameSound, playPowerSound, soundEffectsEnabled, toggleSoundEffects,
 import {buildLairMarkers,lairs,regionalGuides,regionalEncounter,retreatRadius} from './lib/regional-bosses';
 import port from './data/port-quest.json';
 import {buildPortQuest,crossesFlightRing} from './lib/port-quest';
-import {MissionJournal,activeMission} from './components/MissionJournal';
+import {MissionJournal} from './components/MissionJournal';
 import quest from './data/tower-quest.json';
 import {actAtTower, buildTowerQuest, collectGear} from './lib/tower-quest';
 import {buildCityLagoon, bridgeFloor} from './lib/city-lagoon';
@@ -18,6 +18,7 @@ import {coastalSky} from './lib/coastal-sky';
 import { AdventureMap, regionNames } from './components/AdventureMap';
 import { buildAdventureWorld } from './lib/adventure-world';
 import { portalAt, portalPoint, regionAt } from './lib/exploration';
+import { getGuideHeading, guideJourney, type JourneyGuide } from './lib/journey-guide';
 import { batchRigidPieces } from './lib/static-meshes';
 import { loadProfile, saveProfile, qualities, type Profile, type Item, type ClassId, type SavedRun, type Quality } from './lib/profile';
 import { qualityNames, controlRenderer } from './lib/render-quality';
@@ -280,6 +281,13 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     let enteredPort=false;
     const near=(point:{x:number;z:number},radius:number)=>player.position.y<2 &&
       Math.hypot(player.position.x-point.x,player.position.z-point.z)<radius;
+    const objectiveHalo=plaza?new THREE.Mesh(new THREE.TorusGeometry(.68,.021,5,30),
+      new THREE.MeshBasicMaterial({color:0xffdf79,toneMapped:false})):null;
+    if (objectiveHalo) {
+      objectiveHalo.rotation.x=-Math.PI/2;
+      objectiveHalo.visible=false;
+      scene.add(objectiveHalo);
+    }
     const lagoon=plaza ? buildCityLagoon() : null;
     if(lagoon) scene.add(lagoon.root);
     const lava = plaza ? buildVolcanicLake() : null;
@@ -744,8 +752,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
             playGameSound('portal',.75);
             addF(player.position.x,player.position.y+3.2,player.position.z,'Portal aceso!', '#ffdb72',true);
             if(nearPortal===1) {
-              pin=4;
-              narrateLumi('Você encontrou a Torre do Tempo! Toque no portal para voltar à cidade.');
+              narrateLumi('Você encontrou a Torre do Tempo! Siga a seta para falar com o Tico.');
             }
             lastPositionTime=-Infinity;
           }
@@ -987,6 +994,18 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         G.mp = G.maxMp;
         addF(player.position.x,3.2,player.position.z,'Nível '+G.level,'#ffcc33',true);
       }
+      const guide=plaza&&!celebrating&&!boss?.active
+        ? guideJourney({stage:plazaStage,tower,portRings},player.position,plaza.npc)
+        : null;
+      if (objectiveHalo) {
+        objectiveHalo.visible=!!(guide?.cue && !talking &&
+          Math.hypot(player.position.x-guide.target.x,player.position.z-guide.target.z)<32);
+        if (objectiveHalo.visible && guide) {
+          const {x,z}=guide.target;
+          objectiveHalo.position.set(x,walkingHeight(x,z)+.069,z);
+          objectiveHalo.scale.setScalar(1+.19*Math.sin(now*4));
+        }
+      }
       checkpoint();
       renderer.render(scene,camera);
       if (debug && timestamp>=reportAt) {
@@ -999,7 +1018,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       if (plaza && hudRef.current) {
         hudRef.current.plaza = {
           stage: plazaStage, x:player.position.x,z:player.position.z,regionalGuide:exploring&&grounded?regionalGuides.findIndex(guide=>near(guide,2.5)):-1,nearPortal,nearGuide:exploring&&grounded&&near(quest.guide,2.55),nearChest:exploring&&grounded&&near(quest.chest,2.55),gliding,airborne:!grounded,airSpent:jetUsed||airborneBoost,fuel:jetUsed?jetTime/0.55:1,
-          talking,
+          talking,guide,guideHeading:guide?getGuideHeading(player.position,guide.target,viewYaw):null,
           canTalk: grounded && Math.hypot(player.position.x - plaza.npc.x, player.position.z - plaza.npc.z) < 2.7,
         };
       }
@@ -1219,7 +1238,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   const [journalOpen,setJournalOpen]=useState(false);
   const [guideLine,setGuideLine]=useState<(typeof regionalGuides)[number]|null>(null);
   const journalTrigger=useRef<HTMLButtonElement>(null);
-  const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; x:number;z:number;regionalGuide:number;nearPortal:number;nearGuide:boolean;nearChest:boolean;gliding:boolean;airborne:boolean;airSpent:boolean;fuel:number; talking: boolean; canTalk: boolean } | undefined : undefined;
+  const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; x:number;z:number;regionalGuide:number;nearPortal:number;nearGuide:boolean;nearChest:boolean;gliding:boolean;airborne:boolean;airSpent:boolean;fuel:number;guide:JourneyGuide|null;guideHeading:ReturnType<typeof getGuideHeading>|null; talking: boolean; canTalk: boolean } | undefined : undefined;
   useEffect(()=>{
     const dn=(event: KeyboardEvent)=>{
       const key=event.key.toLowerCase();
@@ -1246,10 +1265,8 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     if(!open)journalTrigger.current?.focus({preventScroll:true});
   }
   const exploring = plazaHud?.stage==='lit' && !celebrating;
-  const {portals,pin,returned,tower}=profile.world;
+  const {portals,pin,tower}=profile.world;
   const towerLine=tower.stage==='offer'?quest.offer:tower.stage==='turnIn'||tower.stage==='chest'?quest.turnIn:tower.stage==='done'?quest.done:quest.collect;
-  const portGoal=tower.stage==='done'?activeMission(profile.world):null;
-  const towerGoal={offer:'Fale com Tico',collect:'Engrenagens '+tower.gears.length+'/'+quest.gears.length,turnIn:'Volte para Tico',chest:'Abra o baú',done:profile.world.portRings<port.rings.length?'Vá ao Porto Espacial':'Relógio consertado'}[tower.stage];
   function openTowerDialog() {
     Object.assign(inputRef.current,{readingTower:true,mx:0,my:0,lookDX:0,lookDY:0,jump:0,keys:{}});
     setTowerDialog(true);
@@ -1260,10 +1277,11 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   const canTravel=exploring && from>=0 && dest!==from && portals.includes(dest);
   const currentRegion=exploring?regionAt(plazaHud.x,plazaHud.z):null;
   const regionalBoss=[5,8,7,1,2].indexOf(currentRegion??-1);
-  let explorationGoal=returned?'Explore o mapa':portals.includes(1)?'Volte pelo portal':'Siga as luzes até a torre';
-  if(currentRegion===1)explorationGoal=towerGoal;
-  else if(portGoal&&(currentRegion===port.region||profile.world.portRings<port.rings.length))explorationGoal=portGoal.goal;
-  if(regionalBoss>=0&&!profile.bossProgress.regional.includes(regionalBoss)&&
+  const guide=plazaHud?.guide;
+  const guideHeading=plazaHud?.guideHeading;
+  const showHeading=guide&&guideHeading&&!plazaHud?.talking&&!towerDialog&&!mapOpen&&!journalOpen&&!guideLine;
+  let explorationGoal=guide?.label??'Explore o mapa';
+  if(!guide&&regionalBoss>=0&&!profile.bossProgress.regional.includes(regionalBoss)&&
      (regionalBoss!==3||tower.stage==='done')&&(regionalBoss!==1||profile.world.portRings===port.rings.length)){
     explorationGoal=lairs[regionalBoss].hint;
   }
@@ -1275,7 +1293,21 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     {(hud?.bossActive||hud?.enemyNearby)&&<div className="regional-health"><GameIcon name="shield" size={18}/>
       <meter aria-label="Vida do robô" min={0} max={hud.maxHp} value={Math.max(0,hud.hp)}/></div>}
     {hud?.debugReport&&<output className="game-debug">{hud.debugReport}</output>}
-    {plazaMode ? <div className="plaza-goal"><strong>{exploring?regionNames[regionAt(plazaHud.x,plazaHud.z)]:'Praça do Farol'}</strong><div>{exploring?<><GameIcon name={returned?'check':portals.includes(1)?'orbit':'clock'}/> {explorationGoal}</>:<><GameIcon name={missionIcon}/> {PLAZA_GOALS[plazaHud?.stage ?? 'arrival']}</>}</div></div> : <HUD hud={hud} clsId={clsId}/>}
+    {plazaMode ? <div className="plaza-goal">
+      <strong>{exploring?regionNames[regionAt(plazaHud.x,plazaHud.z)]:'Praça do Farol'}</strong>
+      <div className="mission-guidance">
+        {showHeading&&<span className="mission-direction" aria-hidden="true" data-near={guideHeading.near}>
+          {guideHeading.near?<GameIcon name={guide.icon} size={23}/>:
+            <span style={{transform:`rotate(${guideHeading.angle}rad)`}}><GameIcon name="up" size={24}/></span>}
+        </span>}
+        <span><GameIcon name={guide?.icon??missionIcon}/> {exploring?explorationGoal:PLAZA_GOALS[plazaHud?.stage ?? 'arrival']}</span>
+      </div>
+      {guide?.steps&&<div className="mission-progress" role="img" aria-label={`${guide.steps.current} de ${guide.steps.total}`}>
+        {Array.from({length:guide.steps.total},(_,i)=><span key={i} className={i<guide.steps!.current?'done':undefined}>
+          <GameIcon name={i<guide.steps!.current?'check':guide.icon} size={19}/>
+        </span>)}
+      </div>}
+    </div> : <HUD hud={hud} clsId={clsId}/>}
     {exploring&&!towerDialog&&!guideLine&&<AdventureMap x={plazaHud.x} z={plazaHud.z} visited={profile.world.explored} pin={pin} open={mapOpen}
       onPin={id=>{inputRef.current.pinRequest=id;}} onOpen={value=>{Object.assign(inputRef.current,{mapOpen:value,keys:{},mx:0,my:0,lookDX:0,lookDY:0,jump:0});setMapOpen(value);}}/>}
     {clsId==='ostronauti' && exploring && plazaHud.airborne && !mapOpen && <div className="adventure-flight"><GameIcon name={plazaHud.gliding?'wind':'rocket'}/><meter aria-label="Energia do jato" min={0} max={1} value={plazaHud.fuel}/></div>}

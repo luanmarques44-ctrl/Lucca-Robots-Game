@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { towerRoadX } from './exploration';
 
 const REGION_SIZE = 300;
 const EDGE = 450;
@@ -10,15 +11,6 @@ type Solid = { x:number; z:number; radius:number; bottom:number; top:number };
 type Zone = { group:THREE.Group; solids:Solid[]; terrain:THREE.BufferGeometry };
 const regionAxis = (p:number) => Math.max(0,Math.min(2,Math.floor((p+EDGE)/REGION_SIZE)));
 const regionCenter = (i:number) => (i-1)*REGION_SIZE;
-const towerRoadX = (z:number) => {
-  const points = [[-300,0],[-235,0],[-190,-12],[-150,-6],[-110,12],[-70,14],[-35,6],[-15,4],[-8,4.9],[-4,6],[0,5]];
-  for (let i=1;i<points.length;i++) {
-    const [az,ax]=points[i-1], [bz,bx]=points[i];
-    if (z<=bz) return THREE.MathUtils.lerp(ax,bx,THREE.MathUtils.clamp((z-az)/(bz-az),0,1));
-  }
-  return 5;
-};
-
 // Grid heights and collision share the very same triangles, including their diagonal.
 function vertexHeight(x:number,z:number) {
   const shoulder = THREE.MathUtils.clamp(1-(Math.abs(x-10)-12)/30,0,1);

@@ -540,3 +540,17 @@ img {
 @media (orientation:portrait) {
   .game-run-button {left:max(18px, env(safe-area-inset-left)); bottom:164px;}
 }
+
+.mission-guidance {display:flex;align-items:center;gap:7px;}
+.mission-direction {
+  flex:0 0 34px; width:34px; height:34px; display:grid; place-items:center;
+  border-radius:50%; background:#473e24; border:1px solid #f5d17c; color:#ffea9b;
+}
+.mission-direction[data-near="true"] {background:#23556a;border-color:#81dfd1;color:#a6fff2;}
+.mission-direction span {display:grid;place-items:center;}
+.mission-progress {display:flex;gap:5px;margin-top:6px;}
+.mission-progress span {
+  display:grid;place-items:center;width:24px;height:24px;border-radius:6px;
+  border:1px solid #7194a1;color:#a3bfca;
+}
+.mission-progress .done {color:#a8ffdb;background:#12534d;border-color:#68dbab;}
