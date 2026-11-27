@@ -18,8 +18,8 @@ export function buildCityLagoon() {
   const points:number[]=[], uv:number[]=[], indices:number[]=[];
   for(let i=0;i<=96;i++) {
     const a=Math.PI*2*i/96,c=Math.cos(a),s=Math.sin(a);
-    const bay=1+0.04*Math.cos(3*a);
-    points.push(7.7*c,0.042,12.3*s, 33*c*bay,0.042,-8+36*s*bay);
+    const bay=1+0.072*Math.cos(3*a)+0.043*Math.sin(5*a);
+    points.push(14.14*c,0.042,17.46*s, 33*c*bay,0.042,-8+36*s*bay);
     uv.push(i/96,0,i/96,1);
     if(i<96) {const k=i*2;indices.push(k,k+2,k+1,k+1,k+2,k+3);}
   }
@@ -39,12 +39,23 @@ export function buildCityLagoon() {
         vec2 p=vWorld.xz;
         float a=sin(p.x*1.4+p.y*2.25+uTime*0.85+0.48*sin(p.y*0.72));
         float b=sin(p.y*3.12-p.x*0.69-uTime*1.06+0.9*sin(p.x*0.47));
+        float c=sin(p.y*4.26+p.x*2.72-a*.65+uTime*1.35);
         float shore=min(vShore,1.-vShore);
-        vec3 col=mix(vec3(0.27,0.83,0.71),vec3(0.015,0.40,0.46),smoothstep(0.,0.27,shore));
-        float fade=1.-smoothstep(30.,130.,distance(cameraPosition,vWorld));
-        col+=vec3(0.04,0.09,0.095)*(0.5+0.5*a*b);
-        col+=vec3(0.36,0.39,0.30)*smoothstep(1.36,1.94,a+b)*fade;
-        col+=vec3(0.16,0.19,0.14)*(1.-smoothstep(0.002,0.013,abs(shore-0.012-0.004*a)));
+        float depth=smoothstep(.01,.30,shore);
+        vec3 col=mix(vec3(.10,.65,.53),vec3(.005,.21,.29),depth);
+        float fade=1.-smoothstep(26.,100.,distance(cameraPosition,vWorld));
+        vec3 normal=normalize(vec3(.075*a+.032*c,1.,.072*b));
+        vec3 view=normalize(cameraPosition-vWorld);
+        float fresnel=pow(1.-max(0.,dot(view,normal)),3.);
+        vec3 reflected=reflect(-view,normal);
+        float sky=clamp(reflected.y,0.,1.);
+        vec3 skyColor=mix(vec3(.65,.84,.82),vec3(.19,.52,.66),sky);
+        col=mix(col,skyColor,.50*fresnel);
+        col+=vec3(.65,.83,.67)*pow(max(0.,dot(normal,normalize(view+normalize(vec3(.4,.68,.42))))),125.)*fade;
+        float ripples=smoothstep(1.38,1.92,a+b+.12*c);
+        col+=vec3(.045,.13,.125)*ripples*fade;
+        float edgeWave=1.-smoothstep(.0005,.010,abs(shore-.012-.005*a));
+        col+=vec3(.36,.55,.43)*edgeWave*(.50+.21*b)*fade;
         gl_FragColor=vec4(col,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

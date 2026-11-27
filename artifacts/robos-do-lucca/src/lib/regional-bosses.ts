@@ -3,7 +3,7 @@ import {portalPoint} from './exploration';
 import {buildRegionalGuide,guideNames} from './regional-guide';
 
 export const lairs=[
-  {x:338,z:-26,tint:0xff7845,name:'Distrito Vulcânico',hint:'Siga os cristais laranja até o covil do Dragão Mecânico.'},
+  {x:338,z:-26,tint:0xff7845,name:'Distrito Vulcânico',hint:'Olá! Você pode nos ajudar, por favor? Atravesse a ponte do lago de lava e siga os cristais laranja até o Dragão Mecânico.'},
   {x:265,z:270,tint:0x79e7fd,name:'Porto Espacial',hint:'Siga os cristais azuis para encontrar o Rei dos Raios.'},
   {x:42,z:281,tint:0xff98d5,name:'Vale dos Espinhos',hint:'Siga os cristais rosa até o Titã de Ferro.'},
   {x:37,z:-325,tint:0xcc9eff,name:'Torre do Tempo',hint:'Siga os cristais roxos até o Devorador do Tempo.'},

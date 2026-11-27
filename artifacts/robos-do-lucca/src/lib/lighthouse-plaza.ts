@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { canopyGeometry, grassSurface, grassTuftGeometry, palmFrondGeometry } from './plaza-vegetation';
 
 export type PlazaStage = 'arrival' | 'cell' | 'return' | 'lit';
 export const PLAZA_GOALS: Record<PlazaStage, string> = {
   arrival: 'Siga as luzes e fale com Lumi',
   cell: 'Pegue a célula com um salto duplo',
   return: 'Leve a célula até Lumi',
-  lit: 'Farol aceso! Explore a praça ou vá à Arena.',
+  lit: 'Farol aceso! Siga as luzes até a torre.',
 };
 
 interface Solid {
@@ -62,27 +63,6 @@ export function moveInPlaza(position: THREE.Vector3, dx: number, dy: number, dz:
   return 'air';
 }
 
-// One folded leaf, with a central ridge and a gently serrated silhouette.
-function palmLeafGeometry() {
-  const vertices:number[]=[], indices:number[]=[];
-  const segments=10;
-  for(let i=0;i<=segments;i++) {
-    const t=i/segments;
-    const y=0.94*Math.sin(t*Math.PI*0.87)-0.32*t;
-    const halfWidth=(0.02+0.32*Math.sin(t*Math.PI))*(i%2===0?0.72:1);
-    vertices.push(2*t,y-0.12*halfWidth,-halfWidth,2*t,y+0.30*halfWidth,0,2*t,y-0.12*halfWidth,halfWidth);
-    if(i<segments) {
-      const a=i*3;
-      indices.push(a,a+1,a+3,a+1,a+4,a+3,a+1,a+2,a+4,a+2,a+5,a+4);
-    }
-  }
-  const g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
-  g.setIndex(indices);
-  g.computeVertexNormals();
-  return g;
-}
-
 // Alpha fades along the widening beam. One translucent mesh points toward the bridge.
 function bridgeBeam(origin:THREE.Vector3, target:THREE.Vector3) {
   const direction=target.clone().sub(origin);
@@ -105,17 +85,23 @@ export function buildLighthousePlaza() {
   const solids: Solid[] = [];
   const matte = (color: number) => new THREE.MeshLambertMaterial({ color });
   const glow = (color: number) => new THREE.MeshBasicMaterial({ color });
-  const lawn = matte(0x9ac798), stone = matte(0xffeac8), base = matte(0x224b65);
+  const lawn = grassSurface(), stone = matte(0xffeac8), base = matte(0x224b65);
   const inset = matte(0xb79c6b), bark = matte(0xaf8055);
   const metal = new THREE.MeshStandardMaterial({ color:0x387f9f, roughness:0.48, metalness:0.25 });
-  const blue = matte(0x378eb3), leaf = matte(0x489e67), mint = matte(0x77c982);
+  const blue = matte(0x378eb3);
   const aqua = glow(0x60efdf), gold = glow(0xffdb77), off = matte(0x6e879c);
   const cube = new THREE.BoxGeometry(1, 1, 1);
   const softBox = new RoundedBoxGeometry(1,1,1,2,0.20);
   const dome = new THREE.SphereGeometry(1,16,5,0,Math.PI*2,0,Math.PI/2);
   const roundPad = new THREE.CylinderGeometry(1,1,1,64);
-  const frond=palmLeafGeometry();
-  leaf.side=THREE.DoubleSide; mint.side=THREE.DoubleSide;
+  const frond = palmFrondGeometry(), canopy = canopyGeometry(), tuft = grassTuftGeometry();
+  const leafPaint = new THREE.MeshLambertMaterial({ color:0x659e3b, vertexColors:true, side:THREE.DoubleSide });
+  const crownPaint = new THREE.MeshLambertMaterial({ color:0x69a84d, vertexColors:true });
+  const grassPaint = new THREE.MeshLambertMaterial({ color:0x99bd66, vertexColors:true, side:THREE.DoubleSide });
+  const windowGlass = new THREE.MeshPhongMaterial({ color:0x25526d, specular:0xbcecff, shininess:96 });
+  const windowGlint = matte(0x87cad3);
+  const towerColumn = new THREE.CylinderGeometry(1,1,1,32);
+  const trunkSection = new THREE.CylinderGeometry(0.77,1,1,9);
   const orb = new THREE.IcosahedronGeometry(1, 1);
   const cylinder = new THREE.CylinderGeometry(1, 1, 1, 12);
   const diamond = new THREE.OctahedronGeometry(1);
@@ -156,16 +142,25 @@ export function buildLighthousePlaza() {
       const x = side * (14 + i * 4.2), z = -24 - (i % 3) * 6;
       const height = 8 + ((i * 11 + 4) % 15);
       solids.push({x,z,radius:1.95,bottom:0,top:height+0.5});
-      mesh(cylinder,stone,x,height*0.45,z,1.59,height*0.90,1.59);
+      mesh(towerColumn,windowGlass,x,height*0.45,z,1.7,height*0.90,1.7);
+      for (let mullion=0; mullion<10; mullion++) {
+        const angle=mullion*Math.PI/5;
+        const column=mesh(cube,mullion%3===0?stone:windowGlint,
+          x+1.7*Math.sin(angle),height*0.47,z+1.7*Math.cos(angle),0.10,height*0.84,0.12);
+        column.rotation.y=angle;
+      }
       for(let level=0;level<4;level++){
         const y=height*(0.15+level*0.21);
         const radius=1.9-0.085*level;
-        mesh(cylinder,metal,x,y,z,radius-0.1,height*0.10,radius-0.1);
-        mesh(cylinder,stone,x,y+height*0.05,z,radius,0.17,radius);
-        mesh(cylinder,mint,x,y+height*0.05+0.12,z,radius-0.07,0.07,radius-0.07);
+        mesh(towerColumn,windowGlass,x,y,z,radius-0.1,height*0.10,radius-0.1);
+        mesh(towerColumn,stone,x,y+height*0.05,z,radius,0.17,radius);
+        if (i < 4) for (const a of [0.2,1.2,2.25,3.6,4.75,5.65]) {
+          mesh(canopy,crownPaint,x+Math.sin(a)*radius*0.88,y+height*0.05+0.14,z+Math.cos(a)*radius*0.88,0.34,0.22,0.32);
+        }
       }
       const roofY=height*0.90;
-      mesh(dome,blue,x,roofY,z,1.58,height+0.46-roofY,1.58);
+      mesh(dome,windowGlass,x,roofY,z,1.58,height+0.46-roofY,1.58);
+      mesh(towerColumn,windowGlint,x,roofY+0.22,z,1.58,0.057,1.58);
       mesh(cylinder,inset,x,roofY,z,1.68,0.15,1.68);
     }
   }
@@ -174,19 +169,67 @@ export function buildLighthousePlaza() {
     mesh(cylinder,aqua,0,0.025,z,0.35,0.014,0.18);
   }
 
+  const up = new THREE.Vector3(0,1,0);
+  function branch(from: THREE.Vector3, to: THREE.Vector3, radius: number, material: THREE.Material) {
+    const span = to.clone().sub(from);
+    const mid = from.clone().lerp(to,0.5);
+    const piece = mesh(trunkSection,material,mid.x,mid.y,mid.z,radius,span.length()+0.035,radius);
+    piece.quaternion.setFromUnitVectors(up,span.normalize());
+    piece.castShadow = true;
+  }
   for (const side of [-1, 1]) {
-    for (const z of [-14, -7, 0, 7, 13]) {
-      const x = side * (8.8 + Math.cos(z) * 0.7);
-      solidCylinder(base, x, 0, z, 1.3, 0.24);
-      solidCylinder(bark, x, 0.24, z, 0.24, 2.11).castShadow = true;
-      mesh(cylinder,stone,x,0.22,z,1.31,0.09,1.31);
-      mesh(cylinder,lawn,x,0.27,z,1.14,0.05,1.14);
-      for (let ring=0;ring<5;ring++) mesh(cylinder,inset,x,0.55+ring*0.38,z,0.252,0.055,0.252);
-      for (let i=0;i<8;i++){
-        const blade=mesh(frond,i%2?mint:leaf,x,2.35,z,i%2?1.0:1.17,1,i%2?0.85:1);
-        blade.rotation.y=i*Math.PI/4 + Math.sin(z)*0.5;
-        blade.rotation.z=i%2?0.27:0.10;
-        blade.castShadow=true;
+    for (const [index,z] of [-14, -7, 0, 7, 13, -53, -47].entries()) {
+      const x = side * (index < 5 ? 8.8 + Math.cos(z) * 0.7 : index===5 ? 19 : 33);
+      const palm = (index + (side===1 ? 1 : 0)) % 3 !== 1;
+      const height = palm ? 3.4 + 0.31 * (index % 3) : 2.9;
+      solidCylinder(base, x, 0, z, 1.1, 0.16);
+      solids.push({x,z,radius:0.29,bottom:0.16,top:height});
+      mesh(towerColumn,stone,x,0.12,z,1.15,0.12,1.15);
+      mesh(towerColumn,lawn,x,0.19,z,1.08,0.06,1.08);
+
+      // These planting beds sit to the sides of the lit route and leave the centre playable.
+      mesh(roundPad,lawn,x-side*1.14,0.009,z,2.7,0.025,1.94).rotation.y=side*0.30;
+      for (let i=0;i<96;i++) {
+        const angle=i*2.39996, spread=Math.sqrt((i+0.5)/96);
+        const tx=x-side*1.13+2.53*spread*Math.cos(angle);
+        const tz=z+1.56*spread*Math.sin(angle);
+        if (Math.hypot(tx-x,tz-z)<1.11) continue;
+        const scale=0.72+(i%9)*0.12;
+        mesh(tuft,grassPaint,tx,0.024,tz,scale,scale,scale).rotation.y=angle;
+      }
+
+      const foot=new THREE.Vector3(x,0.21,z);
+      if (palm) {
+        const crown=new THREE.Vector3(x+side*0.56,height,z+0.34*Math.sin(z));
+        let from=foot;
+        for (let segment=1;segment<=6;segment++) {
+          const t=segment/6;
+          const to=foot.clone().lerp(crown,t);
+          to.x=THREE.MathUtils.lerp(foot.x,crown.x,t*t);
+          const radius=0.23-0.016*segment;
+          branch(from,to,radius,bark);
+          mesh(trunkSection,inset,to.x,to.y-0.075,to.z,radius*0.96,0.025,radius*0.96);
+          from=to;
+        }
+        mesh(canopy,crownPaint,crown.x,crown.y,crown.z,0.32,0.28,0.31);
+        for (let i=0;i<10;i++) {
+          const scale=0.85+(i%4)*0.11;
+          const blade=mesh(frond,leafPaint,crown.x,crown.y,crown.z,scale,scale,scale);
+          blade.rotation.set(0,i*2.39996+z,0.22-(i%3)*0.18,'YXZ');
+          blade.castShadow=i%2===0;
+        }
+      } else {
+        const fork=new THREE.Vector3(x+side*0.19,height-0.95,z);
+        branch(foot,fork,0.26,bark);
+        for (let i=0;i<7;i++) {
+          const angle=i*2.39996;
+          const spread=0.43+(i%4)*0.33;
+          const tip=new THREE.Vector3(x+Math.cos(angle)*spread,height+0.55+(i%4)*0.37,z+Math.sin(angle)*spread);
+          branch(fork,tip,0.094,bark);
+          const cluster=mesh(canopy,crownPaint,tip.x,tip.y,tip.z,1.24-(i%3)*0.15,0.85+(i%3)*0.18,1.11);
+          cluster.rotation.y=angle;
+          cluster.castShadow=true;
+        }
       }
     }
     for (const z of [-11, 5, 11]) {

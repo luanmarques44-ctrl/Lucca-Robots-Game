@@ -11,6 +11,8 @@ import {MissionJournal,activeMission} from './components/MissionJournal';
 import quest from './data/tower-quest.json';
 import {actAtTower, buildTowerQuest, collectGear} from './lib/tower-quest';
 import {buildCityLagoon, bridgeFloor} from './lib/city-lagoon';
+import {buildVolcanicLake, lavaBridgeFloor, lavaShore, touchesLava} from './lib/volcanic-lake';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {coastalSky} from './lib/coastal-sky';
 import { AdventureMap, regionNames } from './components/AdventureMap';
 import { buildAdventureWorld } from './lib/adventure-world';
@@ -112,8 +114,9 @@ function GRP(px=0,py=0,pz=0){const g=new THREE.Group();g.position.set(px,py,pz);
 function buildSimpleEnemy(color: number){
   const g=new THREE.Group();
   const bm=MAT(color,{emissive:0xff0000,emissiveIntensity:0,shin:40}),dk=MAT(0x111111),eym=GMAT(0xff4422);
-  g.add(MK(B(0.9,1.05,0.55),bm,0,1.52,0));g.add(MK(B(0.78,0.36,0.5),dk,0,1.0,0));
-  const head=GRP(0,2.35,0);g.add(head);head.add(MK(B(0.62,0.58,0.58),bm,0,0,0));head.add(MK(SP(0.1,8,8),eym,-0.15,0.04,0.3));head.add(MK(SP(0.1,8,8),eym,0.15,0.04,0.3));
+  g.add(MK(new RoundedBoxGeometry(0.95,1.03,0.62,1,0.12),bm,0,1.52,0));
+  g.add(MK(B(0.37,0.14,0.05),eym,0,1.67,0.324));g.add(MK(B(0.78,0.36,0.5),dk,0,1.0,0));
+  const head=GRP(0,2.35,0);g.add(head);head.add(MK(new RoundedBoxGeometry(0.65,0.60,0.58,1,0.1),bm,0,0,0));head.add(MK(SP(0.1,8,8),eym,-0.15,0.04,0.3));head.add(MK(SP(0.1,8,8),eym,0.15,0.04,0.3));
   head.add(MK(CY(0.04,0.04,0.28,6),dk,0,0.38,0));head.add(MK(SP(0.06,6,6),eym,0,0.54,0));
   const armL=GRP(-0.66,2.0,0);g.add(armL);armL.add(MK(B(0.24,0.84,0.24),bm,0,-0.42,0));armL.add(MK(B(0.28,0.28,0.28),dk,0,-0.92,0));
   const armR=GRP(0.66,2.0,0);g.add(armR);armR.add(MK(B(0.24,0.84,0.24),bm,0,-0.42,0));armR.add(MK(B(0.28,0.28,0.28),dk,0,-0.92,0));
@@ -278,7 +281,9 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       Math.hypot(player.position.x-point.x,player.position.z-point.z)<radius;
     const lagoon=plaza ? buildCityLagoon() : null;
     if(lagoon) scene.add(lagoon.root);
-    const walkingHeight=(x:number,z:number)=>Math.max(adventure?.floor(x,z)??0,bridgeFloor(x,z));
+    const lava = plaza ? buildVolcanicLake() : null;
+    if (lava) scene.add(lava.root);
+    const walkingHeight=(x:number,z:number)=>Math.max(adventure?.floor(x,z)??0,bridgeFloor(x,z),lavaBridgeFloor(x,z));
     let explored = saved.world.explored, portals = saved.world.portals;
     let pin = saved.world.pin, returned = saved.world.returned, nearPortal = -1;
     let gliding = false;
@@ -301,9 +306,39 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     if (!plaza && obstacles.some(o=>Math.hypot(player.position.x-o.x,player.position.z-o.z)<o.r+0.72)) player.position.set(0,0,14);
     player.rotation.y=Math.PI;scene.add(player);
     const eCols=[0xaa5533,0x6644aa,0xaa4422,0x44aa66,0x8866aa,0xcc4422,0x4488cc];
-    const enemies: any[]=[];
-    const spawnEnemy=()=>{const col=eCols[Math.floor(Math.random()*eCols.length)];const eg=buildSimpleEnemy(col);eg.scale.set(0.92,0.92,0.92);let ex,ez;do{ex=Math.random()*110-55;ez=Math.random()*110-55;}while(Math.hypot(ex-player.position.x,ez-player.position.z)<16);eg.position.set(ex,0,ez);eg.rotation.y=Math.random()*6.28;scene.add(eg);enemies.push({g:eg,hp:65,maxHp:65,alive:true,lastAtk:0,flash:0,wt:0,wa:0,animT:0,bodyMat:eg.userData.bodyMat,parts:eg.userData.parts,lunge:0,exp:24,zen:18,respawnAt:0});};
-    if (!plaza) for(let i=0;i<8;i++)spawnEnemy();
+    type Patrol = {x:number; z:number; tint:number};
+    type Enemy = {
+      g:THREE.Group; bodyMat:THREE.MeshPhongMaterial; parts:{legL:THREE.Object3D;legR:THREE.Object3D;armR:THREE.Object3D};
+      home?:Patrol; hp:number; maxHp:number; alive:boolean; lastAtk:number; flash:number;
+      wt:number; wa:number; animT:number; lunge:number; exp:number; zen:number; respawnAt:number; slowUntil:number;
+    };
+    const enemies: Enemy[] = [];
+    const patrols: Patrol[] = [{x:11,z:-51,tint:eCols[2]}, {x:27,z:-64,tint:eCols[0]}];
+    for (let sector=0;sector<9;sector++) {
+      if (sector===4) continue;
+      const {x,z}=portalPoint(sector);
+      patrols.push({x:x+18,z:z+14,tint:eCols[sector%eCols.length]}, {x:x-20,z:z-19,tint:eCols[(sector+3)%eCols.length]});
+    }
+    const spawnedPatrols = new Set<Patrol>();
+    const activeEnemy = (enemy: Enemy) => enemy.alive && enemy.g.visible;
+    function arenaPoint(clearance:number) {
+      let x=0,z=0;
+      do {x=Math.random()*110-55;z=Math.random()*110-55;}
+      while (Math.hypot(x-player.position.x,z-player.position.z)<clearance);
+      return {x,z};
+    }
+    function spawnEnemy(home?:Patrol) {
+      const {x,z}=home ?? arenaPoint(16);
+      const model=buildSimpleEnemy(home?.tint ?? eCols[Math.floor(Math.random()*eCols.length)]);
+      model.scale.setScalar(.92);
+      model.position.set(x,home?walkingHeight(x,z):0,z);
+      model.rotation.y=Math.random()*Math.PI*2;
+      scene.add(model);
+      const hp=home ? 48 + (saved.level-1)*7 : 65;
+      enemies.push({g:model,home,hp,maxHp:hp,alive:true,lastAtk:0,flash:0,wt:0,wa:0,animT:0,
+        bodyMat:model.userData.bodyMat,parts:model.userData.parts,lunge:0,exp:24,zen:18,respawnAt:0,slowUntil:0});
+    }
+    if (!plaza) for(let i=0;i<8;i++) spawnEnemy();
     let boss: any=null;const bProj: any[]=[];let teleT=-1,teleX=0,teleZ=0;
     const arenaRing=new THREE.Mesh(new THREE.RingGeometry(14.4,15.2,64),GMAT(0xffcc33,{transparent:true,opacity:0.55,side:THREE.DoubleSide}));arenaRing.rotation.x=-Math.PI/2;arenaRing.position.y=0.06;arenaRing.visible=false;scene.add(arenaRing);
     const bossTele=new THREE.Mesh(new THREE.RingGeometry(2.6,3.2,32),GMAT(0xff3322,{transparent:true,opacity:0,side:THREE.DoubleSide}));bossTele.rotation.x=-Math.PI/2;bossTele.position.y=0.07;bossTele.visible=false;scene.add(bossTele);
@@ -340,8 +375,29 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       narrateLumi('Insígnia conquistada! Os equipamentos foram para a mochila.');
       removeBoss();
     }
-    const lootDrops: any[]=[];
-    const spawnLoot=(x: number,z: number,lvl: number, bossReward=false)=>{if(!bossReward&&Math.random()>0.4)return;const item=rollLoot(lvl,bossReward);const col=item.rarityColor;const mesh=new THREE.Mesh(SP(0.3,10,10),GMAT(col));mesh.position.set(x,0.6,z);const ring2=new THREE.Mesh(new THREE.RingGeometry(0.34,0.4,18),GMAT(col,{transparent:true,opacity:0.5,side:THREE.DoubleSide}));ring2.rotation.x=-Math.PI/2;ring2.position.y=-0.5;mesh.add(ring2);scene.add(mesh);lootDrops.push({id:Math.random().toString(36).slice(2),x,z,item,mesh,bobT:Math.random()*6.28});if(lootDrops.length>14){const old=lootDrops.shift();scene.remove(old.mesh);}};
+    type LootDrop = {x:number; z:number; item:Item; mesh:THREE.Mesh; bobT:number};
+    const lootDrops: LootDrop[]=[];
+    function removeLoot(drop:LootDrop) {
+      scene.remove(drop.mesh);
+      drop.mesh.traverse(piece=>{
+        if (!(piece instanceof THREE.Mesh)) return;
+        piece.geometry.dispose();
+        (piece.material as THREE.Material).dispose();
+      });
+    }
+    function spawnLoot(x:number,z:number,lvl:number,patrol=false) {
+      if (!patrol && Math.random()>0.4) return;
+      const item=rollLoot(lvl,false), tint=item.rarityColor;
+      const mesh=new THREE.Mesh(SP(.30,10,10),GMAT(tint));
+      mesh.position.set(x,walkingHeight(x,z)+.55,z);
+      const ring=new THREE.Mesh(new THREE.RingGeometry(.34,.40,18),GMAT(tint,{transparent:true,opacity:.5,side:THREE.DoubleSide}));
+      ring.rotation.x=-Math.PI/2;
+      ring.position.y=-.5;
+      mesh.add(ring);
+      scene.add(mesh);
+      lootDrops.push({x,z,item,mesh,bobT:Math.random()*Math.PI*2});
+      if (lootDrops.length>14) removeLoot(lootDrops.shift()!);
+    }
     const ring=new THREE.Mesh(new THREE.RingGeometry(0.8,1.1,28),GMAT(0x66ccff,{transparent:true,opacity:0.85,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);let ringT=-1;
     const powerFx=buildActionEffects(), jumpFx=buildActionEffects();
     scene.add(powerFx.root,jumpFx.root);
@@ -368,7 +424,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       let point = last.world[sceneKey];
       const at = performance.now();
       const samplePosition = forcePosition || at-lastPositionTime >= 1800;
-      if (samplePosition && grounded && !boss?.active && !enemies.some(e=>e.alive && e.g.position.distanceToSquared(player.position)<36)) {
+      if (samplePosition && grounded && !boss?.active && !enemies.some(e=>activeEnemy(e) && e.g.position.distanceToSquared(player.position)<36)) {
         lastPositionTime = at;
         if (Math.abs(player.position.x-point.x)+Math.abs(player.position.y-point.y)+Math.abs(player.position.z-point.z)>0.12) {
           point = {x:player.position.x,y:player.position.y,z:player.position.z};
@@ -400,8 +456,8 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     const pFwd=()=>({x:Math.sin(player.rotation.y),z:Math.cos(player.rotation.y)});
     const curMission=()=>MISSION_LIST[G.missionIdx%MISSION_LIST.length];
     const checkMission=()=>{const m=curMission();let done=false;if(m.type==='kill'&&G.kills>=m.target)done=true;if(m.type==='item'&&G.items>=m.target)done=true;if(m.type==='zone'&&G.visitedZones.has(m.target))done=true;if(m.type==='zen'&&G.zen>=m.target)done=true;if(done){G.exp+=m.rew.exp;G.zen+=m.rew.zen;addF(player.position.x,3.5,player.position.z,'MISSÃO! +'+m.rew.zen+' Zen','#ffcc33',true);G.completed.add('arena-'+(G.missionIdx%MISSION_LIST.length));G.missionIdx++;G.kills=0;G.items=0;}};
-    function hitEnemy(e: any,dmg: number){const crit=Math.random()<0.15;if(crit)dmg=Math.round(dmg*1.8);e.hp-=dmg;e.flash=1;addF(e.g.position.x,2.9,e.g.position.z,String(dmg),crit?'#ffcc33':'#ffffff',crit);if(e.hp<=0){e.alive=false;e.g.visible=false;e.respawnAt=clock.elapsedTime+3+Math.random()*2;G.exp+=e.exp;G.zen+=e.zen;G.kills++;addF(e.g.position.x,3.1,e.g.position.z,'+'+e.exp+' XP','#33ff99',false);spawnLoot(e.g.position.x,e.g.position.z,G.level);checkMission();}}
-    function doBasic(){punchSide *= -1; punchAnimation = 0.22;const f=pFwd();for(const e of enemies){if(!e.alive)continue;const dx=e.g.position.x-player.position.x,dz=e.g.position.z-player.position.z,d=Math.hypot(dx,dz);if(d<3.1){const dot=(dx/d)*f.x+(dz/d)*f.z;if(dot>0.15||d<1.6){const at=G.atk+(G.equipped.arma?.atk||0);hitEnemy(e,Math.round(at*(0.88+Math.random()*0.3)));}}}if(boss&&boss.active){const dx=boss.g.position.x-player.position.x,dz=boss.g.position.z-player.position.z,d=Math.hypot(dx,dz);if(d<5){const at=G.atk+(G.equipped.arma?.atk||0);hitBoss(Math.round(at*(0.88+Math.random()*0.3)));}}}
+    function hitEnemy(e: Enemy,dmg: number){const crit=Math.random()<0.15;if(crit)dmg=Math.round(dmg*1.8);e.hp-=dmg;e.flash=1;addF(e.g.position.x,e.g.position.y+2.9,e.g.position.z,String(dmg),crit?'#ffcc33':'#ffffff',crit);if(e.hp<=0){e.alive=false;e.g.visible=false;e.respawnAt=clock.elapsedTime+(e.home?35:3)+Math.random()*2;G.exp+=e.exp;G.zen+=e.zen;G.kills++;addF(e.g.position.x,e.g.position.y+3.1,e.g.position.z,'+'+e.exp+' XP','#33ff99',false);spawnLoot(e.g.position.x,e.g.position.z,G.level,!!e.home);checkMission();}}
+    function doBasic(){punchSide *= -1; punchAnimation = 0.22;const f=pFwd();for(const e of enemies){if(!activeEnemy(e)||Math.abs(player.position.y-e.g.position.y)>2.1)continue;const dx=e.g.position.x-player.position.x,dz=e.g.position.z-player.position.z,d=Math.hypot(dx,dz);if(d<3.1){const dot=(dx/d)*f.x+(dz/d)*f.z;if(dot>0.15||d<1.6){const at=G.atk+(G.equipped.arma?.atk||0);hitEnemy(e,Math.round(at*(0.88+Math.random()*0.3)));}}}if(boss&&boss.active){const dx=boss.g.position.x-player.position.x,dz=boss.g.position.z-player.position.z,d=Math.hypot(dx,dz);if(d<5){const at=G.atk+(G.equipped.arma?.atk||0);hitBoss(Math.round(at*(0.88+Math.random()*0.3)));}}}
     function activateShield(){
       if(cds.s1>0 || G.mp<hardheadShield.energy)return;
       G.mp-=hardheadShield.energy;
@@ -437,7 +493,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         hitBoss(damage);
       }
       for(const enemy of enemies){
-        if(enemy.alive&&inRange(enemy.g.position)){
+        if(activeEnemy(enemy)&&Math.abs(pos.y-enemy.g.position.y)<3.5&&inRange(enemy.g.position)){
           if(attack.slow)enemy.slowUntil=clock.elapsedTime+attack.slow;
           hitEnemy(enemy,damage);
         }
@@ -451,7 +507,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     sizeOverlay();
     function drawOverlay(now: number){
       const Wp=sizeRef.current.w,Hp=sizeRef.current.h;octx.clearRect(0,0,Wp,Hp);
-      for(const e of enemies){if(!e.alive)continue;tmp.set(e.g.position.x,3.4,e.g.position.z).project(camera);if(tmp.z>1)continue;const dpx=Math.hypot(e.g.position.x-player.position.x,e.g.position.z-player.position.z);if(dpx>44)continue;const sx=(tmp.x*.5+.5)*Wp,sy=(-tmp.y*.5+.5)*Hp,bw=44,pct=Math.max(0,e.hp/e.maxHp);octx.fillStyle='rgba(0,0,0,0.55)';octx.fillRect(sx-bw/2-1,sy-4,bw+2,7);octx.fillStyle='#ff4444';octx.fillRect(sx-bw/2,sy-3,bw*pct,5);}
+      for(const e of enemies){if(!activeEnemy(e))continue;tmp.set(e.g.position.x,e.g.position.y+3.1,e.g.position.z).project(camera);if(tmp.z>1)continue;const dpx=Math.hypot(e.g.position.x-player.position.x,e.g.position.z-player.position.z);if(dpx>44)continue;const sx=(tmp.x*.5+.5)*Wp,sy=(-tmp.y*.5+.5)*Hp,bw=44,pct=Math.max(0,e.hp/e.maxHp);octx.fillStyle='rgba(0,0,0,0.55)';octx.fillRect(sx-bw/2-1,sy-4,bw+2,7);octx.fillStyle='#ff4444';octx.fillRect(sx-bw/2,sy-3,bw*pct,5);}
       octx.textAlign='center';octx.textBaseline='middle';
       for(const f of floaters){const age=now-f.born;if(age>0.95)continue;tmp.set(f.wx,f.wy,f.wz).project(camera);if(tmp.z>1)continue;const sx=(tmp.x*.5+.5)*Wp,sy=(-tmp.y*.5+.5)*Hp-age*48,op=1-age/0.95;octx.globalAlpha=op;octx.font=(f.crit?'900 24px':'900 16px')+" 'Segoe UI',sans-serif";octx.fillStyle='rgba(0,0,0,0.8)';octx.fillText((f.crit?'+':'')+f.text,sx+1,sy+1);octx.fillStyle=f.color;octx.fillText((f.crit?'+':'')+f.text,sx,sy);}
       octx.globalAlpha=1;
@@ -538,6 +594,12 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         const encounter=regionalEncounter(x,z,regional);
         if(!boss&&encounter>=0)summonBoss(encounter,lairs[encounter]);
         markers?.update(x,z,true,now);
+        for (const patrol of patrols) {
+          if (!spawnedPatrols.has(patrol) && Math.hypot(x-patrol.x,z-patrol.z)<62) {
+            spawnEnemy(patrol);
+            spawnedPatrols.add(patrol);
+          }
+        }
       }else{
         markers?.update(0,0,false);
       }
@@ -637,6 +699,14 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
             exploring?walkingHeight:undefined,exploring?adventure!.solids:undefined);
         }
         if (exploring) {
+          if (touchesLava(player.position.x,player.position.y,player.position.z)) {
+            player.position.set(lavaShore.x,walkingHeight(lavaShore.x,lavaShore.z),lavaShore.z);
+            camAnchor.copy(player.position);
+            contact='floor';
+            dashTime=0;
+            lastPositionTime=-Infinity;
+            addF(lavaShore.x,2.9,lavaShore.z,'Cuidado com a lava!','#ffba6b',true);
+          }
           const region=String(regionAt(player.position.x,player.position.z));
           if(!explored.includes(region)) explored=[...explored,region];
           nearPortal=portalAt(player.position.x,player.position.z);
@@ -699,6 +769,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         portScene?.update(portRings,now,atPort);
         towerScene?.update(tower,now,exploring&&regionAt(player.position.x,player.position.z)===1);
         lagoon?.update(now);
+        lava?.update(player.position.x,player.position.z,now);
         adventure?.animate(now);
         plaza.update(now, plazaStage);
       } else {
@@ -716,13 +787,63 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       const support=grounded||Math.abs(lastSupportY-terrain)<.15?lastSupportY:terrain;
       contactShadow.update(player.position,support,player.rotation.y,driving);
 
-      for(const e of enemies){
-        if(!e.alive){if(now>=e.respawnAt){e.hp=e.maxHp;e.alive=true;e.g.visible=true;let ex2,ez2;do{ex2=Math.random()*110-55;ez2=Math.random()*110-55;}while(Math.hypot(ex2-player.position.x,ez2-player.position.z)<18);e.g.position.set(ex2,0,ez2);}continue;}
-        if(e.flash>0){e.flash=Math.max(0,e.flash-dt*4);e.bodyMat.emissiveIntensity=e.flash*0.9;}
-        const dxp=player.position.x-e.g.position.x,dzp=player.position.z-e.g.position.z,dp=Math.hypot(dxp,dzp);let em=false;
-        if(dp<22){if(dp>2.4){const s2=3.6*dt*(now<e.slowUntil?.24:1);e.g.position.x+=dxp/dp*s2;e.g.position.z+=dzp/dp*s2;e.g.rotation.y=lerpA(e.g.rotation.y,Math.atan2(dxp,dzp),0.2);em=true;}else{if(now-e.lastAtk>1.3){e.lastAtk=now;e.lunge=1;const df=G.def+(G.equipped.armadura?.def||0);const dmg=Math.max(1,Math.round(5-df*0.4+e.maxHp*0.06));receiveDamage(dmg);}}}else{e.wt-=dt;if(e.wt<=0){e.wa=Math.random()*6.28;e.wt=1+Math.random()*2;}e.g.position.x+=Math.cos(e.wa)*1.4*dt;e.g.position.z+=Math.sin(e.wa)*1.4*dt;em=true;}
-        e.g.position.x=Math.max(-70,Math.min(70,e.g.position.x));e.g.position.z=Math.max(-70,Math.min(70,e.g.position.z));
-        e.animT+=dt*(em?1:0);const esw=Math.sin(e.animT*10)*0.5;if(e.parts){e.parts.legL.rotation.x=esw;e.parts.legR.rotation.x=-esw;e.lunge=Math.max(0,e.lunge-dt*3);e.parts.armR.rotation.x=-e.lunge*1.6;}
+      let enemyNearby = false;
+      for (const e of enemies) {
+        const p = e.g.position;
+        const homeDistance = e.home ? Math.hypot(player.position.x-e.home.x,player.position.z-e.home.z) : 0;
+        e.g.visible = e.alive && homeDistance < 62;
+        if (homeDistance >= 62) continue;
+        if (!e.alive) {
+          if (now>=e.respawnAt && (!e.home || homeDistance>10)) {
+            const {x,z}=e.home ?? arenaPoint(18);
+            p.set(x,e.home?walkingHeight(x,z):0,z);
+            e.hp=e.maxHp;e.alive=true;
+          }
+          continue;
+        }
+        if (e.flash>0) {
+          e.flash=Math.max(0,e.flash-dt*4);
+          e.bodyMat.emissiveIntensity=e.flash*.9;
+        }
+        const dx=player.position.x-p.x,dz=player.position.z-p.z,dist=Math.hypot(dx,dz);
+        const canReach=Math.abs(player.position.y-p.y)<1.8;
+        let moveX=0,moveZ=0;
+        if (homeDistance < 20 && dist < (e.home?11:22)) {
+          enemyNearby ||= dist < 10;
+          e.g.rotation.y=lerpA(e.g.rotation.y,Math.atan2(dx,dz),0.2);
+          if (dist>2.15) {
+            const step=(e.home?2.9:3.6)*dt*(now<e.slowUntil?.24:1);
+            moveX=dx/dist*step;moveZ=dz/dist*step;
+          } else if (canReach && now-e.lastAtk>1.4) {
+            e.lastAtk=now;e.lunge=1;
+            const defense=G.def+(G.equipped.armadura?.def||0);
+            receiveDamage(Math.max(1,Math.round(5-defense*.4+e.maxHp*.06)));
+          }
+        } else if (e.home) {
+          const dx=e.home.x-p.x,dz=e.home.z-p.z,distance=Math.hypot(dx,dz);
+          if (distance>0.2) {
+            const step=Math.min(1.9*dt,distance);
+            moveX=dx/distance*step;moveZ=dz/distance*step;
+            e.g.rotation.y=lerpA(e.g.rotation.y,Math.atan2(dx,dz),0.2);
+          }
+        } else {
+          e.wt-=dt;
+          if (e.wt<=0) {e.wa=Math.random()*6.28;e.wt=1+Math.random()*2;}
+          moveX=Math.cos(e.wa)*1.4*dt;moveZ=Math.sin(e.wa)*1.4*dt;
+        }
+        if (e.home && plaza && adventure) {
+          if (!touchesLava(p.x+moveX,walkingHeight(p.x+moveX,p.z+moveZ),p.z+moveZ)) {
+            moveInPlaza(p,moveX,-0.16,moveZ,plaza.solids,walkingHeight,adventure.solids);
+          }
+        } else {
+          p.x=THREE.MathUtils.clamp(p.x+moveX,-70,70);
+          p.z=THREE.MathUtils.clamp(p.z+moveZ,-70,70);
+        }
+        const walking=moveX!==0||moveZ!==0;
+        e.animT+=walking?dt:0;
+        const sway=walking?Math.sin(e.animT*10)*.48:0;
+        e.parts.legL.rotation.x=sway;e.parts.legR.rotation.x=-sway;
+        e.lunge=Math.max(0,e.lunge-dt*3);e.parts.armR.rotation.x=-e.lunge*1.6;
       }
       if(boss&&boss.active){const b=boss,ud=b.ud||{};const bossStep=now<slowUntil?dt*.24:dt;if(b.flash>0){b.flash=Math.max(0,b.flash-dt*4);}
         const dxp=player.position.x-b.g.position.x,dzp=player.position.z-b.g.position.z,dp=Math.hypot(dxp,dzp)||1;
@@ -740,8 +861,8 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         b.atkTimer-=bossStep;if(b.atkTimer<=0){b.atkTimer=(b.phase===2?1.7:2.7);if(Math.random()<0.5){teleX=player.position.x;teleZ=player.position.z;teleT=now;bossTele.position.set(teleX,0.07,teleZ);bossTele.visible=true;}else{const shots=b.phase===2?3:1;for(let s=0;s<shots;s++)spawnBProj(b);}}}
       if(teleT>=0){const t=(now-teleT)/0.8;(bossTele.material as THREE.MeshBasicMaterial).opacity=0.75*(0.4+0.6*Math.sin(t*Math.PI*4)*(t<0.9?1:0));if(t>=1){bossTele.visible=false;teleT=-1;const pd=Math.hypot(player.position.x-teleX,player.position.z-teleZ);if(pd<3.4){const df=G.def+(G.equipped.armadura?.def||0),bi=boss?boss.idx:0,dmg=Math.max(6,Math.round(28+bi*6-df*0.5));receiveDamage(dmg);}ring.position.set(teleX,0.1,teleZ);ring.visible=true;ringT=now;}}
       for(let i=bProj.length-1;i>=0;i--){const p=bProj[i];p.mesh.position.x+=p.vx*dt;p.mesh.position.z+=p.vz*dt;p.t-=dt;const pdd=Math.hypot(player.position.x-p.mesh.position.x,player.position.z-p.mesh.position.z);if(pdd<1.5){const df=G.def+(G.equipped.armadura?.def||0),bi=boss?boss.idx:0,dmg=Math.max(3,Math.round(15+bi*4-df*0.4));receiveDamage(dmg);scene.remove(p.mesh);bProj.splice(i,1);}else if(p.t<=0){scene.remove(p.mesh);bProj.splice(i,1);}}
-      for(let i=lootDrops.length-1;i>=0;i--){const ld=lootDrops[i];ld.bobT+=dt*2;ld.mesh.position.y=0.55+Math.sin(ld.bobT)*0.15;ld.mesh.rotation.y+=dt*1.4;const pd=Math.hypot(player.position.x-ld.x,player.position.z-ld.z);if (pd < 1.8 && G.inventory.length < 24) {
-        scene.remove(ld.mesh);
+      for(let i=lootDrops.length-1;i>=0;i--){const ld=lootDrops[i];ld.bobT+=dt*2;ld.mesh.position.y=walkingHeight(ld.x,ld.z)+0.55+Math.sin(ld.bobT)*0.15;ld.mesh.rotation.y+=dt*1.4;const pd=Math.hypot(player.position.x-ld.x,player.position.z-ld.z);if (pd < 1.8 && Math.abs(player.position.y-ld.mesh.position.y)<2 && G.inventory.length < 24) {
+        removeLoot(ld);
         lootDrops.splice(i,1);
         const item: Item = ld.item;
         const equipped: Item | null = G.equipped[item.slot];
@@ -821,7 +942,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       }
       drawOverlay(now);
       if(frameN%6===0){const m=curMission();let mp_=0;if(m.type==='kill')mp_=Math.min(G.kills,m.target);else if(m.type==='item')mp_=Math.min(G.items,m.target);else if(m.type==='zone')mp_=G.visitedZones.has(m.target)?1:0;else if(m.type==='zen')mp_=Math.min(G.zen,m.target);
-        hudRef.current={debugReport,hp:G.hp,maxHp:G.maxHp,mp:G.mp,maxMp:G.maxMp,level:G.level,exp:G.exp,expNeed:expNeed(G.level),zen:progress.current.coins,zoneName:cz.name,zoneColor:cz.color,mission:{text:m.text,progress:mp_,target:m.type==='zone'?1:m.target},cds:{...cds},ready:{s1:G.mp>=12,s2:G.mp>=24},inventory:[...G.inventory],equipped:{...G.equipped},bossActive:!!(boss&&boss.active),bossIdx:G.bossIdx};}
+        hudRef.current={debugReport,hp:G.hp,maxHp:G.maxHp,mp:G.mp,maxMp:G.maxMp,level:G.level,exp:G.exp,expNeed:expNeed(G.level),zen:progress.current.coins,zoneName:cz.name,zoneColor:cz.color,mission:{text:m.text,progress:mp_,target:m.type==='zone'?1:m.target},cds:{...cds},ready:{s1:G.mp>=12,s2:G.mp>=24},inventory:[...G.inventory],equipped:{...G.equipped},enemyNearby,bossActive:!!(boss&&boss.active),bossIdx:G.bossIdx};}
       if (plaza && hudRef.current) {
         hudRef.current.plaza = {
           stage: plazaStage, x:player.position.x,z:player.position.z,regionalGuide:exploring&&grounded?regionalGuides.findIndex(guide=>near(guide,2.5)):-1,nearPortal,nearGuide:exploring&&grounded&&near(quest.guide,2.55),nearChest:exploring&&grounded&&near(quest.chest,2.55),gliding,airborne:!grounded,fuel:jetUsed?jetTime/0.55:1,
@@ -993,8 +1114,8 @@ function Picker({ onPick, onBack }: { onPick: (id: ClassId) => void; onBack: () 
 }
 
 const lumiLines = {
-  arrival: 'A célula ficou no alto! Pule e toque no botão de pulo de novo no ar. Depois, traga a célula até mim.',
-  return: 'Você achou a célula! Vamos acender o farol.',
+  arrival: 'Oi! Você pode me ajudar, por favor? A célula caiu ali no alto. Pule e toque no botão de pulo de novo no ar.',
+  return: 'Obrigada por trazer a célula! Vamos acender o farol juntos?',
 };
 const canNarrate = () => typeof window.SpeechSynthesisUtterance === 'function' && !!window.speechSynthesis;
 function narrateLumi(line: string) {
@@ -1064,14 +1185,15 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
      (regionalBoss!==3||tower.stage==='done')&&(regionalBoss!==1||profile.world.portRings===port.rings.length)){
     explorationGoal=lairs[regionalBoss].hint;
   }
+  const missionIcon = plazaHud?.stage==='cell' ? 'up' : plazaHud?.stage==='lit' ? 'check' : 'speech';
   const c=CLASSES[clsId];
   return(<div className="game-play-screen" style={{position:'fixed',inset:0,overflow:'hidden',background:'#7bceef'}}>
     <Scene3D clsId={clsId} inputRef={inputRef} hudRef={hudRef} overlayRef={overlayRef} sizeRef={sizeRef} qualityRef={qualityRef} plazaMode={plazaMode} progress={progress} onProgress={onProgress}/>
     <canvas ref={overlayRef} style={{position:'absolute',inset:0,zIndex:2,pointerEvents:'none'}}/>
-    {hud?.bossActive&&<div className="regional-health"><GameIcon name="shield" size={18}/>
+    {(hud?.bossActive||hud?.enemyNearby)&&<div className="regional-health"><GameIcon name="shield" size={18}/>
       <meter aria-label="Vida do robô" min={0} max={hud.maxHp} value={Math.max(0,hud.hp)}/></div>}
     {hud?.debugReport&&<output className="game-debug">{hud.debugReport}</output>}
-    {plazaMode ? <div className="plaza-goal"><strong>{exploring?regionNames[regionAt(plazaHud.x,plazaHud.z)]:'Praça do Farol'}</strong><div>{exploring?<><GameIcon name={returned?'check':portals.includes(1)?'orbit':'clock'}/> {explorationGoal}</>:PLAZA_GOALS[plazaHud?.stage ?? 'arrival']}</div></div> : <HUD hud={hud} clsId={clsId}/>}
+    {plazaMode ? <div className="plaza-goal"><strong>{exploring?regionNames[regionAt(plazaHud.x,plazaHud.z)]:'Praça do Farol'}</strong><div>{exploring?<><GameIcon name={returned?'check':portals.includes(1)?'orbit':'clock'}/> {explorationGoal}</>:<><GameIcon name={missionIcon}/> {PLAZA_GOALS[plazaHud?.stage ?? 'arrival']}</>}</div></div> : <HUD hud={hud} clsId={clsId}/>}
     {exploring&&!towerDialog&&!guideLine&&<AdventureMap x={plazaHud.x} z={plazaHud.z} visited={profile.world.explored} pin={pin} open={mapOpen}
       onPin={id=>{inputRef.current.pinRequest=id;}} onOpen={value=>{Object.assign(inputRef.current,{mapOpen:value,keys:{},mx:0,my:0,lookDX:0,lookDY:0,jump:false});setMapOpen(value);}}/>}
     {exploring && plazaHud.airborne && !mapOpen && <div className="adventure-flight"><GameIcon name={plazaHud.gliding?'wind':'rocket'}/><meter aria-label="Energia do jato" min={0} max={1} value={plazaHud.fuel}/></div>}

@@ -1,7 +1,7 @@
 {
   "title": "Luzes da Pista",
   "region": 8,
-  "instructions": "No Porto Espacial, atravesse os três anéis na ordem em que eles brilham. Pule e toque no foguete de novo no ar. Pouse entre os anéis para recarregar o jato.",
+  "instructions": "Olá! Pode acender a pista do Porto Espacial, por favor? Atravesse os três anéis na ordem em que eles brilham. Pule e toque no foguete de novo no ar. Pouse entre os anéis para recarregar o jato.",
   "reward": 100,
   "rings": [
     {"x": 314, "y": 3.7, "z": 298},
