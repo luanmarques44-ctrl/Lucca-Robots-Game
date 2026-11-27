@@ -554,3 +554,82 @@ img {
   border:1px solid #7194a1;color:#a3bfca;
 }
 .mission-progress .done {color:#a8ffdb;background:#12534d;border-color:#68dbab;}
+
+.game-session-bar {
+  position:absolute; inset:0 0 auto; z-index:5;
+  display:flex; align-items:center; gap:7px;
+  padding:calc(4px + env(safe-area-inset-top)) max(10px,env(safe-area-inset-right))
+    4px max(10px,env(safe-area-inset-left));
+  background:linear-gradient(#071725d9,transparent);
+}
+.game-session-name {font:800 14px system-ui,sans-serif;white-space:nowrap;}
+.game-session-spacer {flex:1;}
+.game-session-bar .game-toolbar-button {min-width:35px;min-height:36px;}
+.game-player-counters {display:flex; align-items:center; gap:5px; flex:none; font:800 17px system-ui,sans-serif;}
+.game-player-counters > span {
+  display:flex; align-items:center; gap:5px; padding:3px 7px; min-height:32px;
+  border-radius:10px; border:1px solid #6db1be; background:#0e293deb;
+  color:#f2fbff; font-variant-numeric:tabular-nums;
+}
+.counter-level svg {color:#83e9ff;}
+.game-player-counters .counter-coins {border-color:#a6844a;background:#302b22ef;color:#ffe49b;}
+.game-play-screen .plaza-goal {top:calc(48px + env(safe-area-inset-top));}
+.game-play-screen .game-quality-options {top:calc(46px + env(safe-area-inset-top));}
+.game-play-screen .regional-health {top:calc(47px + env(safe-area-inset-top));}
+@media (max-width:620px) {
+  .game-session-name,.game-session-bar .journal-trigger span {display:none;}
+  .game-session-bar {gap:4px;}
+}
+@media (max-width:360px) {
+  .game-player-counters {font-size:15px;}
+  .game-player-counters > span {gap:3px; padding-inline:5px;}
+}
+
+.game-inventory[open] {
+  position:fixed; inset:0; margin:auto; display:flex; flex-direction:column;
+  width:min(94vw,900px); height:min(90dvh,720px); overflow:hidden;
+  max-width:calc(100vw - 12px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  max-height:calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  border:2px solid #69c6c9; border-radius:20px;
+  background:linear-gradient(160deg,#173c54,#0b2135 57%);
+  color:#effaff; box-shadow:0 16px 46px #020a15aa;
+  font:600 16px system-ui,sans-serif;
+}
+.game-inventory::backdrop {background:#05121cce;}
+.game-inventory header {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  flex:none; gap:6px 12px; padding:10px 16px; border-bottom:1px solid #4d8397;
+}
+.game-inventory h2 {display:flex; align-items:center; gap:8px; flex:1; margin:0; font-size:clamp(18px,4vw,27px);}
+.inventory-content {flex:1; min-height:0; padding:13px 16px 20px; overflow:auto; overscroll-behavior:contain; touch-action:pan-y;}
+.inventory-content h3 {display:flex;gap:10px;align-items:center;margin:0 0 9px;font-size:18px;color:#b5e7ec;}
+.inventory-content h3 span {font-size:16px; color:#cee5ec;}
+.inventory-equipped,.inventory-items {display:grid;gap:10px;}
+.inventory-equipped {grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:18px;}
+.inventory-items {grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));}
+.inventory-card {
+  display:grid; gap:7px; min-width:0; padding:10px 12px;
+  background:#0b2031; border:1px solid #4f7a92; border-radius:13px;
+}
+.inventory-card-heading {display:flex;align-items:center;gap:7px; color:#e1f4ff;}
+.inventory-card-heading svg {flex:none;color:#b3ebff;}
+.inventory-card-heading strong {font-size:clamp(15px,4vw,20px); overflow-wrap:anywhere;}
+.inventory-card small {font-size:13px;color:#b9d1df;}
+.inventory-card-footer {display:flex;gap:8px;justify-content:space-between;align-items:end;flex-wrap:wrap;}
+.inventory-card .item-power strong {font-size:24px;}
+.inventory-actions {margin-left:auto;display:flex;gap:7px;}
+.game-inventory .inventory-icon {
+  display:grid; place-items:center; width:48px; height:48px; border-radius:11px;
+  border:1px solid #75bac7; background:#22506a; color:#effcff; cursor:pointer; touch-action:manipulation;
+}
+.game-inventory .inventory-equip {color:#b3ffdb;border-color:#5fb899;background:#154937;}
+.game-inventory .inventory-sell {color:#ffe8a5;border-color:#a48b55;background:#443820;}
+.inventory-empty {color:#c3dbe4;}
+@media (max-width:425px) {
+  .game-inventory header,.inventory-content {padding-inline:10px;}
+  .game-inventory header {gap:5px;}
+  .game-inventory header .game-player-counters {font-size:14px;}
+  .game-inventory header .game-player-counters > span {gap:4px;padding-inline:5px;}
+  .game-inventory h2 svg {display:none;}
+  .inventory-equipped .inventory-card-heading {flex-wrap:wrap;}
+}

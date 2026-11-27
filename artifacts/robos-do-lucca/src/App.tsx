@@ -43,6 +43,9 @@ const CLASSES = {
   magico:      {name:"Mágico",          color:0x7722aa,glow:"#cc44ff",role:"Conjurador", power:"Esferas de Energia",  s1:"sparkles",s2:"wind"},
 } as const;
 
+const coinFormat = new Intl.NumberFormat('pt-BR');
+const BAG_CAPACITY = 24;
+type InventoryAction = { type:'equip'|'sell'; uid:string };
 const expNeed = (l: number) => Math.floor(55*Math.pow(l,1.45));
 
 const RARITIES=[
@@ -590,7 +593,25 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         }
       }
       inp.towerAction=null;
-      if (inp.mapOpen || inp.readingTower || inp.readingJournal) {checkpoint();return;}
+      const inventoryActions:InventoryAction[] = inp.inventoryActions.splice(0);
+      for (const {type,uid} of inventoryActions) {
+        const item = (G.inventory as Item[]).find(entry=>entry.uid===uid);
+        if (!item) continue;
+        G.inventory=(G.inventory as Item[]).filter(entry=>entry.uid!==uid);
+        if (type==='equip') {
+          const previous=G.equipped[item.slot];
+          G.equipped[item.slot]=item;
+          if (previous) G.inventory=[...G.inventory,previous];
+          playGameSound('collect',.55);
+        } else {
+          G.zen+=Math.floor((item.atk+item.def)*6*(1+item.plus));
+          playGameSound('collect',.68);
+        }
+      }
+      if (inp.mapOpen || inp.readingTower || inp.readingJournal || inp.inventoryOpen) {
+        checkpoint();
+        return;
+      }
       if (inp.travel) {
         inp.travel=false;
         const from=portalAt(player.position.x,player.position.z);
@@ -605,8 +626,6 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
           lastPositionTime=-Infinity;
         }
       }
-      if(inp.equipItem){const it=G.inventory.find((x: any)=>x.uid===inp.equipItem);if(it){const old=G.equipped[it.slot];G.equipped[it.slot]=it;G.inventory=G.inventory.filter((x: any)=>x.uid!==it.uid);if(old)G.inventory = [...G.inventory, old];addF(player.position.x,3,player.position.z,'Equipado!','#33ff99',false);}inp.equipItem=null;}
-      if(inp.sellItem){const it=G.inventory.find((x: any)=>x.uid===inp.sellItem);if(it){const val=Math.floor((it.atk+it.def)*6*(1+(it.plus||0)));G.zen+=val;G.inventory=G.inventory.filter((x: any)=>x.uid!==it.uid);addF(player.position.x,2.8,player.position.z,'+'+val+' Zen','#ffcc33',false);}inp.sellItem=null;}
       if(exploring){
         const {x,z}=player.position;
         if(boss&&Math.hypot(x-boss.location.x,z-boss.location.z)>retreatRadius)removeBoss();
@@ -920,7 +939,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         b.atkTimer-=bossStep;if(b.atkTimer<=0){b.atkTimer=(b.phase===2?1.7:2.7);if(Math.random()<0.5){teleX=player.position.x;teleZ=player.position.z;teleT=now;bossTele.position.set(teleX,0.07,teleZ);bossTele.visible=true;}else{const shots=b.phase===2?3:1;for(let s=0;s<shots;s++)spawnBProj(b);}}}
       if(teleT>=0){const t=(now-teleT)/0.8;(bossTele.material as THREE.MeshBasicMaterial).opacity=0.75*(0.4+0.6*Math.sin(t*Math.PI*4)*(t<0.9?1:0));if(t>=1){bossTele.visible=false;teleT=-1;const pd=Math.hypot(player.position.x-teleX,player.position.z-teleZ);if(pd<3.4){const df=G.def+(G.equipped.armadura?.def||0),bi=boss?boss.idx:0,dmg=Math.max(6,Math.round(28+bi*6-df*0.5));receiveDamage(dmg);}ring.position.set(teleX,0.1,teleZ);ring.visible=true;ringT=now;}}
       for(let i=bProj.length-1;i>=0;i--){const p=bProj[i];p.mesh.position.x+=p.vx*dt;p.mesh.position.z+=p.vz*dt;p.t-=dt;const pdd=Math.hypot(player.position.x-p.mesh.position.x,player.position.z-p.mesh.position.z);if(pdd<1.5){const df=G.def+(G.equipped.armadura?.def||0),bi=boss?boss.idx:0,dmg=Math.max(3,Math.round(15+bi*4-df*0.4));receiveDamage(dmg);scene.remove(p.mesh);bProj.splice(i,1);}else if(p.t<=0){scene.remove(p.mesh);bProj.splice(i,1);}}
-      for(let i=lootDrops.length-1;i>=0;i--){const ld=lootDrops[i];ld.bobT+=dt*2;ld.mesh.position.y=walkingHeight(ld.x,ld.z)+0.55+Math.sin(ld.bobT)*0.15;ld.mesh.rotation.y+=dt*1.4;const pd=Math.hypot(player.position.x-ld.x,player.position.z-ld.z);if (pd < 1.8 && Math.abs(player.position.y-ld.mesh.position.y)<2 && G.inventory.length < 24) {
+      for(let i=lootDrops.length-1;i>=0;i--){const ld=lootDrops[i];ld.bobT+=dt*2;ld.mesh.position.y=walkingHeight(ld.x,ld.z)+0.55+Math.sin(ld.bobT)*0.15;ld.mesh.rotation.y+=dt*1.4;const pd=Math.hypot(player.position.x-ld.x,player.position.z-ld.z);if (pd < 1.8 && Math.abs(player.position.y-ld.mesh.position.y)<2 && G.inventory.length < BAG_CAPACITY) {
         removeLoot(ld);
         lootDrops.splice(i,1);
         const item: Item = ld.item;
@@ -1142,19 +1161,80 @@ function ItemPower({ item }: { item: Item }) {
   </div>;
 }
 
-function InventoryPanel({hud,inputRef,onClose}: {hud: Pick<Profile, 'inventory' | 'equipped'> | null, inputRef?: React.MutableRefObject<any>, onClose: ()=>void}){
-  if(!hud)return null;const eq=hud.equipped;const rn: Record<string,string>={comum:'Comum',magico:'Mágico',raro:'Raro',excelente:'Excelente',lendario:'Lendário'};
-  const slot=(s: Item['slot'],label: string)=>{const it=eq[s];return(<div style={{flex:1,border:`2px solid ${it?it.rarityHex:'#333'}`,borderRadius:10,padding:'8px 6px',textAlign:'center',background:'#0a0a14',minHeight:70}}><div style={{fontSize:9,color:'#888',marginBottom:4,textTransform:'uppercase'}}>{label}</div>{it?<><div style={{fontSize:18}}><GameIcon name={s==='arma'?'swords':'shield'}/></div><div style={{fontSize:10,color:it.rarityHex,fontWeight:700}}>{it.name}{it.plus>0?` +${it.plus}`:''}</div><div style={{fontSize:9,color:'#aaa'}}><ItemPower item={it}/></div></>:<div style={{color:'#444',fontSize:11,paddingTop:16}}>vazio</div>}</div>);};
-  return(<div onClick={onClose} style={{position:'fixed',inset:0,background:'#000b',zIndex:50,display:'flex',alignItems:'center',justifyContent:'center',padding:14}}>
-    <div className="game-inventory" onClick={e=>e.stopPropagation()} style={{width:'100%',maxWidth:440,maxHeight:'82vh',overflowY:'auto',background:'linear-gradient(160deg,#101828,#080e18)',border:'2px solid #22ff8844',borderRadius:16,padding:14,boxShadow:'0 0 40px #000'}}>
-      <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:10}}><h3 style={{color:'#22ff88',fontFamily:'Georgia,serif',fontSize:17,margin:0}}><GameIcon name="backpack"/> Inventário</h3><button aria-label="Fechar inventário" onClick={onClose} style={{background:'#333',border:'none',borderRadius:6,color:'#aaa',padding:'4px 10px',cursor:'pointer',fontSize:14}}><GameIcon name="close"/></button></div>
-      <div style={{fontSize:11,color:'#888',marginBottom:6}}>Equipamento Atual</div>
-      <div style={{display:'flex',gap:8,marginBottom:12}}>{slot('arma','Arma')}{slot('armadura','Armadura')}</div>
-      <div style={{fontSize:11,color:'#888',marginBottom:6}}>Mochila ({hud.inventory?.length||0}/24)</div>
-      {(!hud.inventory||hud.inventory.length===0)&&<div style={{color:'#555',fontSize:12,textAlign:'center',padding:'18px 0'}}>Nenhum item — derrote inimigos para conseguir loot!</div>}
-      <div style={{display:'flex',flexDirection:'column',gap:6}}>{(hud.inventory||[]).map((it: Item)=>(<div key={it.uid} style={{display:'flex',alignItems:'center',gap:8,padding:'7px 9px',border:`1px solid ${it.rarityHex}55`,borderRadius:9,background:'#0a0a1488'}}><span style={{fontSize:18}}><GameIcon name={it.slot==='arma'?'swords':'shield'}/></span><div style={{flex:1}}><div style={{fontSize:15,color:it.rarityHex,fontWeight:700}}>{it.name}{it.plus>0&&<span style={{color:'#ffcc33'}}> +{it.plus}</span>}</div><div style={{fontSize:10,color:'#888'}}>{rn[it.rarity]} · Nível {it.lvl}<ItemPower item={it}/></div></div>{inputRef&&<><button aria-label={`Equipar ${it.name}`} onClick={()=>inputRef.current.equipItem=it.uid} style={{padding:'4px 9px',borderRadius:6,border:'1px solid #33ff99',background:'#33ff9922',color:'#33ff99',fontSize:10,fontWeight:700,cursor:'pointer'}}><GameIcon name="check" size={19}/></button><button aria-label={`Vender ${it.name}`} onClick={()=>inputRef.current.sellItem=it.uid} style={{padding:'4px 7px',borderRadius:6,border:'1px solid #ffcc3355',background:'#ffcc3311',color:'#ffcc33',fontSize:10,cursor:'pointer'}}><GameIcon name="coins" size={19}/></button></>}</div>))}</div>
+function PlayerCounters({level,coins}: Pick<Profile,'level'|'coins'>) {
+  return <div className="game-player-counters">
+    <span className="counter-level" aria-label={`Nível ${level}`}>
+      <GameIcon name="star" size={18}/><strong>{level}</strong>
+    </span>
+    <span className="counter-coins" aria-label={`${coinFormat.format(coins)} moedas`}>
+      <GameIcon name="coins" size={20}/><strong>{coinFormat.format(coins)}</strong>
+    </span>
+  </div>;
+}
+
+const rarityNames: Record<string,string> = {
+  comum:'Comum', magico:'Mágico', raro:'Raro', excelente:'Excelente', lendario:'Lendário',
+};
+
+function InventoryPanel({profile,onAction,onClose}:{
+  profile:Pick<Profile,'inventory'|'equipped'|'level'|'coins'>;
+  onAction?:(action:InventoryAction)=>void;
+  onClose:()=>void;
+}) {
+  const dialog=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{dialog.current?.showModal();},[]);
+  const {equipped,inventory}=profile;
+  function close() {
+    dialog.current?.close();
+    onClose();
+  }
+  return <dialog ref={dialog} className="game-inventory" aria-label="Inventário"
+    onCancel={event=>{event.preventDefault();close();}}
+    onKeyDown={event=>event.stopPropagation()} onKeyUp={event=>event.stopPropagation()}>
+    <header>
+      <h2><GameIcon name="backpack" size={26}/> Inventário</h2>
+      <PlayerCounters level={profile.level} coins={profile.coins}/>
+      <button type="button" className="inventory-icon" aria-label="Fechar inventário" autoFocus onClick={close}>
+        <GameIcon name="close" size={26}/>
+      </button>
+    </header>
+    <div className="inventory-content">
+      <h3>Equipado</h3>
+      <div className="inventory-equipped">
+        {(['arma','armadura'] as const).map(slot=>{
+          const item=equipped[slot];
+          const label=slot==='arma'?'Arma':'Armadura';
+          return <article className="inventory-card" key={slot} aria-label={label} style={{borderColor:item?.rarityHex}}>
+            <div className="inventory-card-heading">
+              <GameIcon name={slot==='arma'?'swords':'shield'} size={26}/>
+              <strong style={{color:item?.rarityHex}}>{item?.name??label}{item&&item.plus>0?` +${item.plus}`:''}</strong>
+            </div>
+            {item?<ItemPower item={item}/>:<small>Vazio</small>}
+          </article>;
+        })}
+      </div>
+      <h3>Mochila <span aria-label={`${inventory.length} de ${BAG_CAPACITY} espaços`}>{inventory.length}/{BAG_CAPACITY}</span></h3>
+      {inventory.length===0&&<p className="inventory-empty">Enfrente um robô inimigo para encontrar itens.</p>}
+      <div className="inventory-items">
+        {inventory.map(item=><article key={item.uid} className="inventory-card" style={{borderColor:item.rarityHex}}>
+          <div className="inventory-card-heading">
+            <GameIcon name={item.slot==='arma'?'swords':'shield'} size={28}/>
+            <strong style={{color:item.rarityHex}}>{item.name}{item.plus>0?` +${item.plus}`:''}</strong>
+          </div>
+          <small>{rarityNames[item.rarity]} · Nível {item.lvl}</small>
+          <div className="inventory-card-footer">
+            <ItemPower item={item}/>
+            {onAction&&<div className="inventory-actions">
+              <button type="button" className="inventory-icon inventory-equip" aria-label={`Equipar ${item.name}`}
+                onClick={()=>onAction({type:'equip',uid:item.uid})}><GameIcon name="check" size={25}/></button>
+              <button type="button" className="inventory-icon inventory-sell" aria-label={`Vender ${item.name}`}
+                onClick={()=>onAction({type:'sell',uid:item.uid})}><GameIcon name="coins" size={25}/></button>
+            </div>}
+          </div>
+        </article>)}
+      </div>
     </div>
-  </div>);
+  </dialog>;
 }
 
 function Picker({ onPick, onBack }: { onPick: (id: ClassId) => void; onBack: () => void }) {
@@ -1223,7 +1303,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     xp: profile.xp, coins: profile.coins, bossProgress: profile.bossProgress,
     missions:profile.missions, world:profile.world, currentZone:profile.currentZone,
   });
-  const inputRef=useRef({sprint:false,readingJournal:false,readingTower:false,towerAction:null as "guide"|"chest"|null,mapOpen:false,travel:false,pinRequest:null as number|null,cancelGlide:false,mx:0,my:0,lookDX:0,lookDY:0,looking:false,dismissedCelebration:profile.world.stage==="lit",jump:0,interact:false,continueDialogue:false,punches:0,skill1:false,skill2:false,equipItem:null as string|null,sellItem:null as string|null,summonBoss:false,keys:{} as Record<string,boolean>});
+  const inputRef=useRef({sprint:false,readingJournal:false,readingTower:false,towerAction:null as "guide"|"chest"|null,mapOpen:false,travel:false,pinRequest:null as number|null,cancelGlide:false,mx:0,my:0,lookDX:0,lookDY:0,looking:false,dismissedCelebration:profile.world.stage==="lit",jump:0,interact:false,continueDialogue:false,punches:0,skill1:false,skill2:false,inventoryOpen:false,inventoryActions:[] as InventoryAction[],summonBoss:false,keys:{} as Record<string,boolean>});
   const hudRef=useRef<any>(null),sizeRef=useRef({w:360,h:640}),overlayRef=useRef<HTMLCanvasElement>(null);
   const[hud,setHud]=useState<any>(null);const[showInv,setShowInv]=useState(false);
   const quality = profile.quality;
@@ -1239,6 +1319,13 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   const [guideLine,setGuideLine]=useState<(typeof regionalGuides)[number]|null>(null);
   const journalTrigger=useRef<HTMLButtonElement>(null);
   const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; x:number;z:number;regionalGuide:number;nearPortal:number;nearGuide:boolean;nearChest:boolean;gliding:boolean;airborne:boolean;airSpent:boolean;fuel:number;guide:JourneyGuide|null;guideHeading:ReturnType<typeof getGuideHeading>|null; talking: boolean; canTalk: boolean } | undefined : undefined;
+  function toggleInventory() {
+    const input=inputRef.current;
+    const open=!input.inventoryOpen;
+    Object.assign(input,{inventoryOpen:open,keys:{},mx:0,my:0,lookDX:0,lookDY:0,
+      looking:false,jump:0,punches:0,skill1:false,skill2:false});
+    setShowInv(open);
+  }
   useEffect(()=>{
     const dn=(event: KeyboardEvent)=>{
       const key=event.key.toLowerCase();
@@ -1249,7 +1336,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
       }
       if (key==='j'&&!event.repeat) inputRef.current.punches++;
       if (!event.repeat && ['w','a','s','d',' ','j','k','l'].includes(key)) unlockGameAudio();
-      if (key==='i'&&!event.repeat) setShowInv(value=>!value);
+      if (key==='i'&&!event.repeat) toggleInventory();
     };
     const up=(e: KeyboardEvent)=>{inputRef.current.keys[e.key.toLowerCase()]=false;};
     window.addEventListener('keydown',dn);window.addEventListener('keyup',up);
@@ -1312,7 +1399,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
       onPin={id=>{inputRef.current.pinRequest=id;}} onOpen={value=>{Object.assign(inputRef.current,{mapOpen:value,keys:{},mx:0,my:0,lookDX:0,lookDY:0,jump:0});setMapOpen(value);}}/>}
     {clsId==='ostronauti' && exploring && plazaHud.airborne && !mapOpen && <div className="adventure-flight"><GameIcon name={plazaHud.gliding?'wind':'rocket'}/><meter aria-label="Energia do jato" min={0} max={1} value={plazaHud.fuel}/></div>}
     {canTravel&&!towerDialog&&!mapOpen&&!guideLine&&plazaHud.regionalGuide<0&&<button className="plaza-talk" onClick={()=>{inputRef.current.travel=true;narrateLumi('Vamos para '+regionNames[dest]);}}><GameIcon name="orbit"/> {regionNames[dest]}</button>}
-    {!mapOpen&&!journalOpen&&!guideLine&&!towerDialog&&!plazaHud?.talking&&!celebrating&&<Controls inputRef={inputRef} hud={hud} clsId={clsId} plazaMode={plazaMode} exploring={exploring}/>}
+    {!mapOpen&&!journalOpen&&!showInv&&!guideLine&&!towerDialog&&!plazaHud?.talking&&!celebrating&&<Controls inputRef={inputRef} hud={hud} clsId={clsId} plazaMode={plazaMode} exploring={exploring}/>}
     {exploring&&!mapOpen&&!towerDialog&&plazaHud.nearGuide&&!(plazaHud.nearChest&&tower.stage==='chest')&&
       <button className="plaza-talk" onClick={openTowerDialog}><GameIcon name="speech" size={22}/> Falar com Tico</button>}
     {exploring&&!mapOpen&&!towerDialog&&plazaHud.nearChest&&tower.stage==='chest'&&
@@ -1364,13 +1451,15 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
         }}><GameIcon name="clock"/> Encontrar a torre</button>
       </div>
     </section>}
-    {showInv&&<InventoryPanel hud={hud??profile} inputRef={inputRef} onClose={()=>setShowInv(false)}/>}
-    <div style={{position:'absolute',top:0,left:0,right:0,height:42,background:'linear-gradient(180deg,#000000cc,#00000000)',display:'flex',alignItems:'center',padding:'0 10px',gap:8,zIndex:5}}>
-      <span style={{color:c.glow,fontWeight:900,fontSize:14,fontFamily:'Georgia,serif'}}>{c.name}</span><div style={{flex:1}}/>
+    {showInv&&<InventoryPanel profile={profile} onAction={action=>inputRef.current.inventoryActions.push(action)} onClose={toggleInventory}/>}
+    <div className="game-session-bar">
+      <PlayerCounters level={profile.level} coins={profile.coins}/>
+      <span className="game-session-name" style={{color:c.glow}}>{c.name}</span>
+      <div className="game-session-spacer"/>
       {plazaMode&&!celebrating&&!towerDialog&&!guideLine&&!plazaHud?.talking&&<button ref={journalTrigger} className="game-toolbar-button journal-trigger"
-        aria-label="Diário de Missões" onClick={()=>toggleJournal(true)}><GameIcon name="check" size={19}/> Diário</button>}
+        aria-label="Diário de Missões" onClick={()=>toggleJournal(true)}><GameIcon name="check" size={19}/> <span>Diário</span></button>}
       <button className="game-toolbar-button" onClick={()=>setShowQ(v=>!v)} aria-expanded={showQ} aria-label="Configurações"><GameIcon name="settings"/></button>
-      <button className="game-toolbar-button" onClick={()=>setShowInv(v=>!v)} aria-label="Inventário"><GameIcon name="backpack"/></button>
+      <button className="game-toolbar-button" onClick={toggleInventory} aria-haspopup="dialog" aria-label="Inventário"><GameIcon name="backpack"/></button>
       <button onClick={onBack} className="game-toolbar-button">Sair</button>
     </div>
     {showQ&&<div className="game-quality-options" role="group" aria-label="Configurações de jogo">
@@ -1422,7 +1511,7 @@ function MainMenu({profile,onBattle,onCharacters,onSave,onBosses,onCityMap,onPow
         <button onClick={onBosses}><GameIcon name="skull"/> Chefões</button>
       </nav>
     </section>
-    {showBackpack&&<InventoryPanel hud={profile} onClose={()=>setShowBackpack(false)}/>}
+    {showBackpack&&<InventoryPanel profile={profile} onClose={()=>setShowBackpack(false)}/>}
     {showSet&&<ProgressSettings profile={profile} onSave={onSave} close={()=>setShowSet(false)}/>}
   </main>;
 }

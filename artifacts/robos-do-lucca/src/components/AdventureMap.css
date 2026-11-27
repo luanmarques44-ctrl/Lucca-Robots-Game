@@ -1,5 +1,5 @@
 .adventure-mini {
-  position:absolute; z-index:5; left:max(12px,env(safe-area-inset-left)); top:119px;
+  position:absolute; z-index:5; left:max(12px,env(safe-area-inset-left)); top:calc(119px + env(safe-area-inset-top));
   width:64px; height:64px; border-radius:15px; overflow:hidden; padding:3px;
   background:#113143; border:1px solid #83cfce; box-shadow:0 3px 8px #041c2555;
   touch-action:manipulation; cursor:pointer;
@@ -31,5 +31,5 @@
 .adventure-destination small {grid-column:1/-1; font-size:13px;}
 .adventure-destination svg {width:32px;}
 .adventure-back {background:#195950;}
-@media (max-height:345px) { .adventure-mini {left:max(164px,env(safe-area-inset-left)); top:100px;} }
+@media (max-height:345px) { .adventure-mini {left:max(164px,env(safe-area-inset-left)); top:calc(100px + env(safe-area-inset-top));} }
 @media (orientation:portrait) { .adventure-chart {width:min(58vw,60dvh);} .adventure-atlas-inner {gap:4px;} }
