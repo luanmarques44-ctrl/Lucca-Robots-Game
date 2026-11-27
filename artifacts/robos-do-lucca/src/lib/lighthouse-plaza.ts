@@ -4,7 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 export type PlazaStage = 'arrival' | 'cell' | 'return' | 'lit';
 export const PLAZA_GOALS: Record<PlazaStage, string> = {
   arrival: 'Siga as luzes e fale com Lumi',
-  cell: 'Pegue a célula usando a mochila a jato',
+  cell: 'Pegue a célula com um salto duplo',
   return: 'Leve a célula até Lumi',
   lit: 'Farol aceso! Explore a praça ou vá à Arena.',
 };

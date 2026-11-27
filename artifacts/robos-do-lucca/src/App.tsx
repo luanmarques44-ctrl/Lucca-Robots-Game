@@ -1,4 +1,4 @@
-import {RobotPortrait,robotPortraitUrl} from './components/RobotPortrait';
+import { robotPortraitUrl } from './data/robot-portraits';
 import {buildContactShadow,finishRobot} from './lib/robots/finish';
 import {actions,inPowerRange} from './data/robot-actions';
 import {buildActionEffects} from './lib/robots/action-effects';
@@ -946,42 +946,54 @@ function InventoryPanel({hud,inputRef,onClose}: {hud: Pick<Profile, 'inventory' 
   </div>);
 }
 
-function Picker({onPick,onBack}: {onPick: (id: ClassId)=>void, onBack: ()=>void}) {
+function Picker({ onPick, onBack }: { onPick: (id: ClassId) => void; onBack: () => void }) {
   const [selected, setSelected] = useState<ClassId | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const character = selected && CHARACTER_DATA[selected];
 
   useEffect(() => {
     if (selected) dialog.current?.showModal();
   }, [selected]);
 
-  return <main className="robot-picker game-themed-screen">
-    <header><button className="game-toolbar-button" onClick={onBack}>Menu</button></header>
-    <div className="robot-picker-grid" aria-label="Escolha seu robô">
-      {MENU_CHAR_ORDER.map(id => {
-        const robot = CHARACTER_DATA[id];
-        return <button key={id} className="robot-picker-card" aria-label={robot.name}
-          style={{ borderColor: robot.accentColor }} onClick={()=>setSelected(id)}>
-          <img src={robotPortraitUrl(id)} alt="" draggable={false}/>
-          <span>{robot.name}</span>
-        </button>;
-      })}
-    </div>
-    <dialog ref={dialog} className="robot-picker-dialog" onClose={()=>setSelected(null)}>
-      {character && selected && <>
-        <h2>{character.name}</h2>
-        <RobotPortrait key={selected} id={selected}/>
-        <button className="game-toolbar-button" autoFocus onClick={()=>onPick(selected)}>
-          <GameIcon name="play"/> Iniciar jornada
+  return (
+    <main className="robot-picker game-themed-screen">
+      <header>
+        <button type="button" className="game-toolbar-button robot-picker-back" aria-label="Voltar ao menu" onClick={onBack}>
+          <GameIcon name="back" size={28} />
         </button>
-        <button className="game-toolbar-button" onClick={()=>dialog.current?.close()}>Voltar</button>
-      </>}
-    </dialog>
-  </main>;
+      </header>
+      <div className="robot-picker-grid" role="group" aria-label="Escolha seu robô">
+        {MENU_CHAR_ORDER.map(id => {
+          const robot = CHARACTER_DATA[id];
+          return (
+            <button type="button" key={id} className="robot-picker-card" aria-label={robot.name}
+              aria-haspopup="dialog" style={{ borderColor: robot.accentColor }} onClick={() => setSelected(id)}>
+              <img src={robotPortraitUrl(id)} alt="" width={360} height={360} draggable={false} />
+            </button>
+          );
+        })}
+      </div>
+      <dialog ref={dialog} className="robot-picker-dialog" aria-label={selected ? CHARACTER_DATA[selected].name : undefined}
+        onClose={() => setSelected(null)}>
+        {selected && <>
+          <img className="robot-picker-preview" src={robotPortraitUrl(selected)} alt=""
+            width={360} height={360} draggable={false} />
+          <div className="robot-picker-actions">
+            <button type="button" className="game-toolbar-button" aria-label="Voltar" onClick={() => dialog.current?.close()}>
+              <GameIcon name="back" size={34} />
+            </button>
+            <button type="button" className="game-toolbar-button robot-picker-start" aria-label="Iniciar jornada"
+              autoFocus onClick={() => onPick(selected)}>
+              <GameIcon name="play" size={34} />
+            </button>
+          </div>
+        </>}
+      </dialog>
+    </main>
+  );
 }
 
 const lumiLines = {
-  arrival: 'A célula ficou no alto! Pule e toque no foguete de novo no ar. Depois, traga a célula até mim.',
+  arrival: 'A célula ficou no alto! Pule e toque no botão de pulo de novo no ar. Depois, traga a célula até mim.',
   return: 'Você achou a célula! Vamos acender o farol.',
 };
 const canNarrate = () => typeof window.SpeechSynthesisUtterance === 'function' && !!window.speechSynthesis;
@@ -1101,7 +1113,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
         <GameIcon name="volume" size={22}/>
       </button>}
       {' '}
-      <button className="game-toolbar-button" onClick={()=>{inputRef.current.continueDialogue=true;if(canNarrate())window.speechSynthesis.cancel();}}><GameIcon name={plazaHud.stage==='arrival'?'rocket':'bolt'}/> {plazaHud.stage==='arrival'?'Vamos lá':'Acender farol'}</button>
+      <button className="game-toolbar-button" onClick={()=>{inputRef.current.continueDialogue=true;if(canNarrate())window.speechSynthesis.cancel();}}><GameIcon name={plazaHud.stage==='arrival'?(clsId==='ostronauti'?'rocket':'up'):'bolt'}/> {plazaHud.stage==='arrival'?'Vamos lá':'Acender farol'}</button>
     </section>}
     {celebrating&&<section className="plaza-dialogue plaza-finish" aria-label="Missão concluída" role="status">
       <strong><GameIcon name="check"/> Missão concluída</strong>
@@ -1222,12 +1234,11 @@ export default function App(){
   if(screen==='citymap')return <CityMapScreen onBack={()=>setScreen('menu')}/>;
   if(screen==='powers')return <PowersScreen onBack={()=>setScreen('menu')}/>;
   const startJourney = (id: ClassId) => {
-    const selected=profile.world.stage==='lit'?id:'ostronauti';
-    record({selectedRobot:selected});
-    setClsId(selected);
+    record({selectedRobot:id});
+    setClsId(id);
     setScreen('game');
   };
-  if(screen==='menu')return <MainMenu profile={profile} onBattle={()=>startJourney(profile.world.stage==='lit'?profile.selectedRobot:'ostronauti')} onCharacters={()=>setScreen('picker')} onSave={savePatch} onBosses={()=>setScreen('bosses')} onCityMap={()=>setScreen('citymap')} onPowers={()=>setScreen('powers')}/>;
+  if(screen==='menu')return <MainMenu profile={profile} onBattle={()=>startJourney(profile.selectedRobot)} onCharacters={()=>setScreen('picker')} onSave={savePatch} onBosses={()=>setScreen('bosses')} onCityMap={()=>setScreen('citymap')} onPowers={()=>setScreen('powers')}/>;
   if(screen==='picker')return <Picker onPick={startJourney} onBack={()=>setScreen('menu')}/>;
   return <Game3D profile={profile} clsId={clsId!} onProgress={record} onQuality={q=>record({quality:q})} onBack={()=>setScreen('menu')}/>;
 }

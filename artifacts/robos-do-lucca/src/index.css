@@ -335,7 +335,8 @@ img {
   position: fixed;
   inset: 0;
   overflow: auto;
-  padding: 14px;
+  padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
   background: radial-gradient(ellipse at 50% 40%, #193a51, #071522);
   color: #f1fff9;
 }
@@ -344,53 +345,78 @@ img {
   max-width: 840px;
   margin: 16px auto;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(82px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
   gap: 10px;
 }
 
 .robot-picker-card {
   display: block;
-  aspect-ratio: 3 / 4;
-  position: relative;
+  aspect-ratio: 1;
   overflow: hidden;
   border: 2px solid;
   border-radius: 12px;
-  background: #12314a;
+  background: #142640;
   padding: 0;
   cursor: pointer;
 }
 
-.robot-picker-card img {
-  position: absolute;
-  width: 340%;
-  max-width: none;
+.robot-picker-card img,
+.robot-picker-preview {
+  display: block;
+  width: 100%;
   height: auto;
-  top: -22%;
-  left: -124%;
 }
 
 .robot-picker-dialog {
   margin: auto;
-  padding: 20px;
-  max-width: calc(100% - 28px);
+  padding: 14px;
+  width: min(354px, calc(100% - 28px));
+  max-height: calc(100% - 24px);
   color: #f0faff;
   background: #0b2332;
   border: 1px solid #66acb5;
-  border-radius: 14px;
-  text-align: center;
+  border-radius: 16px;
 }
 
 .robot-picker-dialog::backdrop {
   background: #030914bb;
 }
 
-.robot-picker-dialog h2 {
-  margin: 0 0 14px;
+.robot-picker-preview {
+  width: min(100%, calc(100dvh - 132px));
+  margin: 0 auto 12px;
+  border-radius: 12px;
 }
 
-.robot-picker-dialog button {
-  margin: 3px;
-  min-height: 44px;
+.robot-picker-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.robot-picker .robot-picker-back,
+.robot-picker-actions .game-toolbar-button {
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+  min-height: 48px;
+  touch-action: manipulation;
+}
+
+.robot-picker-actions .game-toolbar-button {
+  width: 74px;
+  min-height: 60px;
+}
+
+.robot-picker-actions .robot-picker-start {
+  width: 106px;
+  background: #196640;
+  border-color: #8ae6ad;
+  color: #f1fff4;
+}
+
+.robot-picker-start svg {
+  fill: currentColor;
 }
 
 .item-power {
@@ -483,22 +509,3 @@ img {
 @media (orientation:portrait) {
   .game-run-button {left:max(18px, env(safe-area-inset-left)); bottom:164px;}
 }
-
-.robot-portrait-pane {
-  position:relative; overflow:hidden; margin:0 auto 5px;
-  width:min(252px,49dvh,76vw); aspect-ratio:1; border-radius:16px;
-  background:radial-gradient(ellipse at 50% 40%,#3b6e87,#112b46 70%);
-}
-.robot-portrait-pane img {display:block;width:100%;height:100%;object-fit:contain;}
-
-.robot-portrait-angles {display:flex; justify-content:center; flex-wrap:wrap; gap:4px;}
-.robot-portrait-angles .game-toolbar-button {min-width:64px;min-height:48px;}
-.robot-portrait-angles [aria-pressed="true"] {background:#176477;border-color:#92e4da;}
-
-.robot-picker-card {position:relative;background:radial-gradient(ellipse at 50% 33%,#345973,#142640 75%);}
-.robot-picker-card img {object-fit:contain;}
-.robot-picker-card span {
-  position:absolute;bottom:0;left:0;right:0;padding:4px 2px;background:#081626e8;
-  color:#eefcff;font:650 clamp(10px,2vw,13px) system-ui,sans-serif;text-align:center;
-}
-.robot-portrait-reference {background:#0a1c2c;}
