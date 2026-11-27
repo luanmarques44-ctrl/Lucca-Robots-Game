@@ -10,7 +10,7 @@ import { buildMartelaca } from './martelaca';
 export interface RobotFrame {
   dt:number; time:number; speed:number; grounded:boolean; landing:number;
   punch:number; special:number; shieldSeconds:number; thrust:boolean; rising:boolean;
-  gliding:boolean; driving:boolean;
+  gliding:boolean; driving:boolean; running:boolean; shieldImpact:number;
 }
 
 type AnimatedModel = {
@@ -28,7 +28,7 @@ export const robotModels:Record<ClassId,()=>PlayerModel> = {
   cabecaDura:()=>{
     const model=buildCabecaDura();
     return {root:model.root,animate(f){
-      model.animate(f.dt,f.time,f.speed,f.grounded,f.landing,f.punch,f.shieldSeconds);
+      model.animate(f.dt,f.time,f.speed,f.grounded,f.landing,f.punch,f.shieldSeconds,f.running,f.shieldImpact);
     }};
   },
   lancaChamas:()=>standard(buildLancaChamas()),

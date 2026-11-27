@@ -4,6 +4,7 @@ import {actions,inPowerRange} from './data/robot-actions';
 import {buildActionEffects} from './lib/robots/action-effects';
 import { robotModels } from './lib/robots';
 import { hardheadDamage, hardheadShield } from './lib/cabeca-dura';
+import { playShieldAudio, unlockShieldAudio } from './lib/shield-audio';
 import {buildLairMarkers,lairs,regionalGuides,regionalEncounter,retreatRadius} from './lib/regional-bosses';
 import port from './data/port-quest.json';
 import {buildPortQuest,crossesFlightRing} from './lib/port-quest';
@@ -447,7 +448,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     }
     const floaters: any[]=[];const cds={s1:0,s2:0};
     let punchAnimation = 0;
-    let shieldSeconds = 0;
+    let shieldSeconds = 0, shieldImpact = 0;
     let punchSide = 1;
     let cameraYaw=0,viewYaw=0,followDelay=0,needsFollow=false,focusBlend=0,pitch=0.3,vy=0,grounded=true,frameN=0;
     const clock={elapsedTime:0},tmp=new THREE.Vector3(),camDesired=new THREE.Vector3(),camLook=new THREE.Vector3(),camAnchor=player.position.clone(),focusPosition=new THREE.Vector3(),focusTarget=new THREE.Vector3();
@@ -463,11 +464,15 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       G.mp-=hardheadShield.energy;
       cds.s1=hardheadShield.cooldown;
       shieldSeconds=hardheadShield.duration;
-      specialPose=.45;
+      playShieldAudio(false);
     }
     function receiveDamage(amount:number){
       const damage=hardheadDamage(amount,shieldSeconds);
       G.hp-=damage;
+      if (!damage && shieldImpact<.4) {
+        shieldImpact=1;
+        playShieldAudio(true);
+      }
       addF(player.position.x,player.position.y+2.5,player.position.z,
         damage?String(damage):'Defendeu!',damage?'#ff6655':'#59ecff',false);
     }
@@ -613,6 +618,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       specialPose=Math.max(0,specialPose-dt);
       powerFx.update(dt);jumpFx.update(dt);
       shieldSeconds=Math.max(0,shieldSeconds-dt);
+      shieldImpact=Math.max(0,shieldImpact-dt*4.5);
       punchAnimation=Math.max(0,punchAnimation-dt);cds.s1=Math.max(0,cds.s1-dt);cds.s2=Math.max(0,cds.s2-dt);
       G.mp=Math.min(G.maxMp,G.mp+G.maxMp*0.07*dt);G.hp=Math.min(G.maxHp,G.hp+G.maxHp*0.012*dt);
       if (plaza) {
@@ -783,7 +789,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       const driving=clsId==='espinhoso' && exploring && moving && running && grounded && !boss;
       model.animate({dt,time:now,speed:moving ? movementSpeed/10 : 0,grounded,landing,
         punch:punchSide*punchAnimation/0.22,special:specialPose/.48,
-        shieldSeconds,thrust,rising:vy>0,gliding,
+        shieldSeconds,shieldImpact,running,thrust,rising:vy>0,gliding,
         driving});
       const terrain=exploring?walkingHeight(player.position.x,player.position.z):0;
       const support=grounded||Math.abs(lastSupportY-terrain)<.15?lastSupportY:terrain;
@@ -944,7 +950,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       }
       drawOverlay(now);
       if(frameN%6===0){const m=curMission();let mp_=0;if(m.type==='kill')mp_=Math.min(G.kills,m.target);else if(m.type==='item')mp_=Math.min(G.items,m.target);else if(m.type==='zone')mp_=G.visitedZones.has(m.target)?1:0;else if(m.type==='zen')mp_=Math.min(G.zen,m.target);
-        hudRef.current={debugReport,hp:G.hp,maxHp:G.maxHp,mp:G.mp,maxMp:G.maxMp,level:G.level,exp:G.exp,expNeed:expNeed(G.level),zen:progress.current.coins,zoneName:cz.name,zoneColor:cz.color,mission:{text:m.text,progress:mp_,target:m.type==='zone'?1:m.target},cds:{...cds},ready:{s1:G.mp>=12,s2:G.mp>=24},inventory:[...G.inventory],equipped:{...G.equipped},enemyNearby,bossActive:!!(boss&&boss.active),bossIdx:G.bossIdx};}
+        hudRef.current={debugReport,hp:G.hp,maxHp:G.maxHp,mp:G.mp,maxMp:G.maxMp,level:G.level,exp:G.exp,expNeed:expNeed(G.level),zen:progress.current.coins,zoneName:cz.name,zoneColor:cz.color,mission:{text:m.text,progress:mp_,target:m.type==='zone'?1:m.target},cds:{...cds},ready:{s1:G.mp>=12,s2:G.mp>=24},inventory:[...G.inventory],equipped:{...G.equipped},enemyNearby,shieldSeconds,bossActive:!!(boss&&boss.active),bossIdx:G.bossIdx};}
       if (plaza && hudRef.current) {
         hudRef.current.plaza = {
           stage: plazaStage, x:player.position.x,z:player.position.z,regionalGuide:exploring&&grounded?regionalGuides.findIndex(guide=>near(guide,2.5)):-1,nearPortal,nearGuide:exploring&&grounded&&near(quest.guide,2.55),nearChest:exploring&&grounded&&near(quest.chest,2.55),gliding,airborne:!grounded,fuel:jetUsed?jetTime/0.55:1,
@@ -989,18 +995,28 @@ function Controls({inputRef,hud,clsId,plazaMode,exploring}: {plazaMode: boolean,
   },[inputRef]);
   const kit=actions[clsId];const cds=hud?.cds||{};
   const fighting=exploring||!plazaMode;
+  const isDefender=clsId==='cabecaDura';
+  const shieldActive=isDefender && (hud?.shieldSeconds??0)>0;
   const sb=(icon: IconName,style: React.CSSProperties,onD: ()=>void,cdV: number,label?: string)=>(<button aria-label={label} onPointerDown={e=>{e.stopPropagation();onD();}} onClick={e=>{if(e.detail===0)onD();}} style={{position:'absolute',borderRadius:'50%',color:'#fff',fontWeight:900,touchAction:'none',zIndex:3,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden',...style}}><GameIcon name={icon} size={Number(style.fontSize)||22}/>{cdV>0.05&&<div style={{position:'absolute',inset:0,background:'#000a',display:'flex',alignItems:'center',justifyContent:'center',fontSize:15,fontWeight:900}}>{cdV.toFixed(1)}</div>}</button>);
   return(<>
     <div onPointerDown={lS} onPointerMove={lM} onPointerUp={lE} onPointerCancel={lE} onLostPointerCapture={lE} style={{position:'absolute',inset:0,touchAction:'none',zIndex:1}}/>
     <div ref={baseRef} onPointerDown={jS} onPointerMove={jM} onPointerUp={jE} onPointerCancel={jE} onLostPointerCapture={jE} style={{position:'absolute',left:18,bottom:22,width:132,height:132,borderRadius:'50%',background:'radial-gradient(circle,#ffffff28,#00000060)',border:'2px solid #ffffff50',touchAction:'none',zIndex:3}}>
       <div style={{position:'absolute',left:'50%',top:'50%',width:50,height:50,marginLeft:-25,marginTop:-25,borderRadius:'50%',background:'radial-gradient(circle,#ffcc33,#aa7700)',border:'2px solid #fff8',transform:`translate(${knob.x}px,${knob.y}px)`,boxShadow:'0 2px 8px #000a'}}/>
     </div>
-    {fighting&&<button className="game-run-button" aria-pressed={sprint} onClick={()=>{
+    {(fighting||isDefender)&&<button className="game-run-button" aria-label="Correr" aria-pressed={sprint} onClick={()=>{
       const next=!sprint;
       setSprint(next);inputRef.current.sprint=next;
-    }}><GameIcon name="wind" size={19}/> Correr</button>}
+    }}><GameIcon name="wind" size={isDefender?27:19}/>{!isDefender&&' Correr'}</button>}
     {fighting&&sb('fist',{right:16,bottom:16,width:92,height:92,fontSize:28,background:'radial-gradient(circle,#ff555588,#7a0000)',border:'3px solid #ff8888'} as React.CSSProperties,()=>inputRef.current.punches++,0,'Soco')}
-    {fighting&&sb(kit.first.icon,{right:120,bottom:99,width:72,height:72,fontSize:24,background:hud?.ready?.s1&&(cds.s1||0)<=0.05?'radial-gradient(circle,#ffaa3366,#7a4400)':'#1a1a22',border:'2px solid #ffaa55',opacity:hud?.ready?.s1?1:0.5} as React.CSSProperties,()=>inputRef.current.skill1=true,cds.s1||0,kit.first.name)}
+    {fighting&&isDefender&&<button type="button" className="game-shield-button"
+      aria-label={kit.first.name} aria-pressed={shieldActive} data-recharging={!shieldActive&&(cds.s1??0)>0}
+      onPointerDown={event=>{event.stopPropagation();unlockShieldAudio();inputRef.current.skill1=true;}}
+      onClick={event=>{if(event.detail===0){unlockShieldAudio();inputRef.current.skill1=true;}}}>
+      <GameIcon name="shield" size={31}/>
+      {(shieldActive||(cds.s1??0)>0)&&<span aria-hidden="true"
+        style={{transform:`scaleX(${shieldActive ? hud.shieldSeconds/hardheadShield.duration : 1-cds.s1/hardheadShield.cooldown})`}}/>}
+    </button>}
+    {fighting&&!isDefender&&sb(kit.first.icon,{right:120,bottom:99,width:72,height:72,fontSize:24,background:hud?.ready?.s1&&(cds.s1||0)<=0.05?'radial-gradient(circle,#ffaa3366,#7a4400)':'#1a1a22',border:'2px solid #ffaa55',opacity:hud?.ready?.s1?1:0.5} as React.CSSProperties,()=>inputRef.current.skill1=true,cds.s1||0,kit.first.name)}
     {fighting&&sb(kit.second.icon,{right:25,bottom:118,width:72,height:72,fontSize:24,background:hud?.ready?.s2&&(cds.s2||0)<=0.05?'radial-gradient(circle,#bb55ff66,#3a0a55)':'#1a1a22',border:'2px solid #cc88ff',opacity:hud?.ready?.s2?1:0.5} as React.CSSProperties,()=>inputRef.current.skill2=true,cds.s2||0,kit.second.name)}
     {sb(clsId==='ostronauti'?'rocket':'up',{right:fighting?120:18,bottom:16,width:plazaMode?78:70,height:plazaMode?78:70,fontSize:22,background:'radial-gradient(circle,#33ddff44,#0a3a6a)',border:'2px solid #7fd7ffaa'} as React.CSSProperties,()=>inputRef.current.jump=true,0,'Pular · toque de novo no ar para '+kit.airName)}
   </>);
@@ -1151,12 +1167,22 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   const journalTrigger=useRef<HTMLButtonElement>(null);
   const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; x:number;z:number;regionalGuide:number;nearPortal:number;nearGuide:boolean;nearChest:boolean;gliding:boolean;airborne:boolean;fuel:number; talking: boolean; canTalk: boolean } | undefined : undefined;
   useEffect(()=>{
-    const dn=(e: KeyboardEvent)=>{inputRef.current.keys[e.key.toLowerCase()]=true;if(e.key===' '){if(!e.repeat)inputRef.current.jump=true;e.preventDefault();}if(e.key.toLowerCase()==='j'&&!e.repeat)inputRef.current.punches++;if(e.key==='i'&&!e.repeat)setShowInv(v=>!v);};
+    const dn=(event: KeyboardEvent)=>{
+      const key=event.key.toLowerCase();
+      inputRef.current.keys[key]=true;
+      if (key===' ') {
+        if (!event.repeat) inputRef.current.jump=true;
+        event.preventDefault();
+      }
+      if (key==='j'&&!event.repeat) inputRef.current.punches++;
+      if (key==='k'&&!event.repeat&&clsId==='cabecaDura') unlockShieldAudio();
+      if (key==='i'&&!event.repeat) setShowInv(value=>!value);
+    };
     const up=(e: KeyboardEvent)=>{inputRef.current.keys[e.key.toLowerCase()]=false;};
     window.addEventListener('keydown',dn);window.addEventListener('keyup',up);
     const iv=setInterval(()=>{if(hudRef.current)setHud(hudRef.current);},140);
     return()=>{window.removeEventListener('keydown',dn);window.removeEventListener('keyup',up);clearInterval(iv);};
-  },[plazaMode]);
+  },[clsId]);
   const dialogue = plazaHud?.stage === 'return' ? lumiLines.return : lumiLines.arrival;
   useEffect(() => () => { if (canNarrate()) window.speechSynthesis.cancel(); }, []);
   const celebrating = plazaHud?.stage === 'lit' && !celebrationDismissed;

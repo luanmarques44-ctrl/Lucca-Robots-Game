@@ -14,6 +14,7 @@ export function buildCabecaDura() {
   const color=(hex:number)=>{const material=silver.clone();material.color.setHex(hex);return material;};
   const blue=color(0x4088bf), navy=color(0x244561), dark=color(0x2d3742), copper=color(0xe79b52);
   const white=new THREE.MeshBasicMaterial({color:0xfff8ea});
+  const eyeRim=new THREE.MeshBasicMaterial({color:0x607888});
   const iris=new THREE.MeshBasicMaterial({color:0x283749});
   const cyan=new THREE.MeshBasicMaterial({color:0x54e7ee});
   const sphere=new THREE.SphereGeometry(1,20,14);
@@ -62,29 +63,37 @@ export function buildCabecaDura() {
   place(head,sculptHead('cabecaDura'),sculptPaint(silver),0,0,0).castShadow=true;
   plate(head,navy,.156,.103,.051,0,-.20,-.371);
   for (const x of [-.048,0,.048])plate(head,dark,.017,.058,.017,x,-.20,-.401);
-  const stripe=new THREE.SphereGeometry(1,12,10,Math.PI*0.37,Math.PI*0.26,0,1.12);
-  const crest=place(head,stripe,blue,0,0,0);
-  crest.scale.set(0.569,0.50,0.472);
-  plate(head,blue,0.22,0.21,0.045,0,0.30,0.369).rotation.x=-0.66;
+  const crest = new THREE.Shape();
+  crest.moveTo(-.092,-.07);
+  crest.quadraticCurveTo(0,-.091,.092,-.07);
+  crest.lineTo(.12,.151);
+  crest.quadraticCurveTo(0,.183,-.12,.151);
+  crest.closePath();
+  place(head,new THREE.ExtrudeGeometry(crest,{depth:.024,bevelThickness:.014,bevelSize:.014,bevelSegments:2,steps:1}),blue,0,.248,.393).rotation.x=-.64;
+  for (const x of [-.058,.058]) orb(head,copper,x,.209,.445,.019,.019,.010);
+  const eyes:THREE.Group[]=[];
   for(const side of [-1,1]){
     axle(head,dark,0.20,0.12,side*0.52,0,0).rotation.z=Math.PI/2;
     axle(head,blue,0.162,0.09,side*0.58,0,0).rotation.z=Math.PI/2;
     axle(head,copper,0.111,0.030,side*0.627,0,0).rotation.z=Math.PI/2;
     axle(head,dark,0.025,0.25,side*0.285,0.448,-0.063).rotation.z=side*-0.37;
-    orb(head,dark,side*0.33,0.563,-0.063,0.047,0.047,0.047);
-    orb(head,white,side*0.183,0.015,0.436,0.103,0.113,0.043);
-    orb(head,iris,side*0.173,0.024,0.471,0.058,0.077,0.021);
-    orb(head,white,side*0.173-0.015,0.059,0.481,0.017,0.02,0.008);
-    plate(head,dark,0.200,0.057,0.068,side*0.18,0.131,0.426).rotation.z=side*0.35;
+    orb(head,silver,side*0.33,0.563,-0.063,0.047,0.047,0.047);
+    orb(head,eyeRim,side*.184,.014,.427,.122,.120,.030);
+    const eye=joint(head,side*.184,.013,.443);
+    eyes.push(eye);
+    orb(eye,white,0,0,0,.105,.104,.029);
+    orb(eye,iris,side*-.013,.005,.025,.060,.071,.020);
+    orb(eye,white,side*-.013-.019,.033,.041,.020,.021,.008);
+    plate(head,dark,.214,.064,.064,side*.185,.140,.429).rotation.z=side*.30;
   }
   const smile=new THREE.Shape();
   smile.moveTo(-0.14,0);smile.quadraticCurveTo(0,-0.061,0.14,0.007);
   smile.quadraticCurveTo(0.10,-0.127,0,-0.135);smile.quadraticCurveTo(-0.105,-0.123,-0.14,0);
-  place(head,new THREE.ShapeGeometry(smile,10),dark,0,-0.139,0.436);
+  place(head,new THREE.ShapeGeometry(smile,10),dark,0,-0.141,0.442);
   const teeth=new THREE.Shape();
   teeth.moveTo(-0.113,-0.016);teeth.quadraticCurveTo(0,-0.054,0.113,-0.010);
   teeth.quadraticCurveTo(0.061,-0.080,0,-0.081);teeth.quadraticCurveTo(-0.066,-0.080,-0.113,-0.016);
-  place(head,new THREE.ShapeGeometry(teeth,10),white,0,-0.139,0.439);
+  place(head,new THREE.ShapeGeometry(teeth,10),white,0,-0.141,0.445);
 
   const limbs=[-1,1].map(side=>{
     const shoulder=joint(body,side*0.53,1.85);
@@ -110,42 +119,74 @@ export function buildCabecaDura() {
   });
   for(const group of groups)batchRigidPieces(group,group.children.filter((child):child is THREE.Mesh=>child instanceof THREE.Mesh));
 
-  const shield=new THREE.Group();
-  shield.position.set(-0.72,1.53,0.84);
-  body.add(shield);
-  const glass=new THREE.MeshBasicMaterial({color:0x57dfff,transparent:true,opacity:0.3,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
-  const edge=new THREE.MeshBasicMaterial({color:0x7efff4,toneMapped:false});
-  const inner=new THREE.MeshBasicMaterial({color:0xf2ab72,toneMapped:false});
-  place(shield,new THREE.CircleGeometry(0.73,32),glass,0,0,0);
-  place(shield,new THREE.TorusGeometry(0.73,0.035,7,32),edge,0,0,0.012);
-  const pattern=place(shield,new THREE.TorusGeometry(0.52,0.020,6,6),inner,0,0,0.026);
-  place(shield,new THREE.CircleGeometry(0.12,6),edge,0,0,0.038);
-  shield.visible=false;
+  const shield=joint(body,-.56,1.62,.95);
+  shield.rotation.set(-.16,-.25,.13);
+  const glass=new THREE.MeshBasicMaterial({color:0x49caff,transparent:true,opacity:.36,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
+  const edge=new THREE.MeshBasicMaterial({color:0x8dfbff,side:THREE.DoubleSide,toneMapped:false});
+  const inner=new THREE.MeshBasicMaterial({color:0xffbb69,side:THREE.DoubleSide,toneMapped:false});
+  const outline=new THREE.Shape();
+  outline.moveTo(0,-.89);
+  outline.quadraticCurveTo(-.84,-.47,-.68,.59);
+  outline.quadraticCurveTo(-.28,.62,0,.84);
+  outline.quadraticCurveTo(.28,.62,.68,.59);
+  outline.quadraticCurveTo(.84,-.47,0,-.89);
+  const shieldShape = new THREE.ShapeGeometry(outline,12);
+  place(shield,shieldShape,glass,0,0,0);
+  const border=new THREE.CatmullRomCurve3(outline.getPoints(10).slice(0,-1).map(p=>new THREE.Vector3(p.x,p.y,.015)),true);
+  place(shield,new THREE.TubeGeometry(border,52,.028,5,true),edge,0,0,0);
+  const emblem=place(shield,new THREE.TorusGeometry(.27,.024,5,6),inner,0,.035,.035);
+  place(shield,new THREE.CircleGeometry(.080,6),edge,0,.035,.055);
 
-  let gait=0, stride=0;
-  return {root,animate(dt:number,time:number,speed:number,grounded:boolean,landing:number,punch:number,shieldSeconds:number){
+  // A transparent field and a ground ring show the protection from the rear camera as well.
+  const aura=new THREE.Mesh(new THREE.SphereGeometry(1,20,12),glass);
+  aura.position.y=1.45;
+  aura.scale.set(1.12,1.52,1.06);
+  const auraPaint=glass.clone();
+  aura.material=auraPaint;
+  const auraRing=new THREE.Mesh(new THREE.TorusGeometry(1.04,.026,5,36),edge);
+  auraRing.rotation.x=-Math.PI/2;
+  auraRing.position.y=.16;
+  const field=new THREE.Group();
+  field.add(aura,auraRing);
+  root.add(field);
+  shield.visible=field.visible=false;
+
+  let gait=0, stride=0, sprint=0, guardAmount=0;
+  return {root,animate(dt:number,time:number,speed:number,grounded:boolean,landing:number,
+    punch:number,shieldSeconds:number,running:boolean,shieldImpact:number){
     const blend=1-Math.exp(-dt*14);
     const approach=(from:number,to:number)=>THREE.MathUtils.lerp(from,to,blend);
     const guarding=shieldSeconds>0;
-    gait=approach(gait,grounded?speed:0);
-    stride+=dt*(5+speed*8)*gait;
-    body.position.y=approach(body.position.y,Math.abs(Math.sin(stride))*gait*0.045-landing*0.15);
-    body.rotation.x=approach(body.rotation.x,gait*0.11+landing*0.20);
-    head.rotation.z=Math.sin(time*2)*0.025;
-    head.rotation.x=approach(head.rotation.x,-body.rotation.x*0.48);
-    shield.visible=guarding;
-    shield.scale.setScalar(0.95+0.045*Math.sin(time*8));
-    pattern.rotation.z=time*0.65;
-    glass.opacity=0.28+0.07*Math.sin(time*6);
+    gait=approach(gait,grounded?Math.min(1,speed/.64):0);
+    sprint=approach(sprint,running&&grounded&&speed>.18?1:0);
+    guardAmount=approach(guardAmount,guarding?1:0);
+    stride+=dt*(8+sprint*4)*gait;
+    const wave=Math.sin(stride), runStride=.35+sprint*.31;
+    const press=Math.abs(Math.cos(stride));
+    body.position.y=approach(body.position.y,press*gait*(.040+.07*sprint)-landing*.15);
+    body.rotation.x=approach(body.rotation.x,gait*(.055+sprint*.18)+landing*.20);
+    body.rotation.y=approach(body.rotation.y,wave*gait*(.055+.065*sprint));
+    body.rotation.z=approach(body.rotation.z,wave*gait*(.019+.025*sprint));
+    head.rotation.y=approach(head.rotation.y,-body.rotation.y*.72);
+    head.rotation.z=Math.sin(time*2)*.017-body.rotation.z*.62;
+    head.rotation.x=approach(head.rotation.x,-body.rotation.x*.79);
+    const blink=Math.max(.085,Math.min(1,Math.abs(time%3.7-.34)*13));
+    for (const eye of eyes) eye.scale.y=blink;
+    shield.visible=field.visible=guardAmount>.025;
+    shield.scale.setScalar(.55+.50*guardAmount+.048*Math.sin(time*8)+shieldImpact*.10);
+    emblem.rotation.z=time*.53;
+    glass.opacity=guardAmount*(.25+shieldImpact*.29);
+    auraPaint.opacity=guardAmount*(.062+shieldImpact*.30);
+    auraRing.scale.setScalar(.84+guardAmount*.16+shieldImpact*.20);
     for(const {side,shoulder,elbow,hip,knee} of limbs){
-      const step=Math.sin(stride)*gait*side;
+      const step=wave*gait*side;
       const reach=Math.sign(punch)===side?Math.abs(punch):0;
       const brace=guarding&&side===-1;
-      shoulder.rotation.x=approach(shoulder.rotation.x,brace?-0.81:-step*0.64-reach*1.48+(grounded?0:-0.24));
-      shoulder.rotation.z=approach(shoulder.rotation.z,side*(brace?0.43:0.19));
-      elbow.rotation.x=approach(elbow.rotation.x,brace?-0.71:-0.16-Math.abs(step)*0.37-reach*0.29);
-      hip.rotation.x=approach(hip.rotation.x,grounded?step*0.64-landing*0.31:-0.52+side*0.12);
-      knee.rotation.x=approach(knee.rotation.x,grounded?Math.max(0,-step)*0.74+landing*0.74:0.78);
+      shoulder.rotation.x=approach(shoulder.rotation.x,brace?-.86:step*(.33+sprint*.39)-reach*1.48+(grounded?0:-.24));
+      shoulder.rotation.z=approach(shoulder.rotation.z,side*(brace?.34:.15+sprint*.065));
+      elbow.rotation.x=approach(elbow.rotation.x,brace?-.84:-.16-Math.abs(step)*.31-sprint*.55-reach*.29);
+      hip.rotation.x=approach(hip.rotation.x,grounded?step*runStride-landing*.31:-.52+side*.12);
+      knee.rotation.x=approach(knee.rotation.x,grounded?Math.max(0,step)*(.66+sprint*.45)+landing*.74:.78);
     }
   }};
 }

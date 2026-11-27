@@ -506,6 +506,23 @@ img {
   color:#fff8eb; background:#113d55e8; font:700 12px system-ui; touch-action:manipulation;
 }
 .game-run-button[aria-pressed="true"] {background:#157762; border-color:#b4ffe8;}
+.game-shield-button {
+  position:absolute; right:120px; bottom:99px; z-index:3;
+  width:72px; height:72px; display:grid; place-items:center; overflow:hidden;
+  border-radius:50%; border:2px solid #82d9eb;
+  background:radial-gradient(circle,#2d7498,#16374b); color:#e6fcff;
+  touch-action:none; cursor:pointer;
+}
+.game-shield-button[aria-pressed="true"] {
+  color:#fff; border-color:#ffe2a0; background:radial-gradient(circle,#298eaf,#165072);
+  box-shadow:0 0 14px #81f3ff;
+}
+.game-shield-button[aria-pressed="true"] svg {fill:#5abbce;}
+.game-shield-button[data-recharging="true"] {color:#b2c2d0; border-color:#61788c; background:#183141;}
+.game-shield-button span {
+  position:absolute; bottom:13px; left:19px; right:19px;
+  height:4px; border-radius:4px; background:#a7f1ff; transform-origin:left;
+}
 @media (orientation:portrait) {
   .game-run-button {left:max(18px, env(safe-area-inset-left)); bottom:164px;}
 }
