@@ -702,6 +702,8 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
           if (touchesLava(player.position.x,player.position.y,player.position.z)) {
             player.position.set(lavaShore.x,walkingHeight(lavaShore.x,lavaShore.z),lavaShore.z);
             camAnchor.copy(player.position);
+            player.rotation.y=Math.PI/2;
+            viewYaw=cameraYaw=-Math.PI/2;
             contact='floor';
             dashTime=0;
             lastPositionTime=-Infinity;

@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-const center = { x: 321, z: -14 };
+const center = { x: 326, z: 0 };
 const radiusX = 13.5, radiusZ = 8.5;
 const surfaceY = 0.065;
 const bridgeY = 0.43;
 const deckHalfWidth = 1.46;
 const shoreline = (angle: number) => 1 + 0.082 * Math.cos(angle * 3) + 0.052 * Math.sin(angle * 5);
-export const lavaShore = { x: 304.5, z: center.z };
+export const lavaShore = { x: center.x - 16.5, z: center.z };
 
 export function lavaBridgeFloor(x: number, z: number) {
   return Math.abs(x - center.x) <= 16.1 && Math.abs(z - center.z) <= deckHalfWidth ? bridgeY : 0;
