@@ -24,6 +24,8 @@ input{font-family:inherit}
   background: #071421;
 }
 
+.game-sound-toggle {min-width:48px;min-height:48px;}
+
 .game-quality-options [aria-pressed="true"] {
   border-color: #66e8b1;
 }

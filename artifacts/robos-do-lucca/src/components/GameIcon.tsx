@@ -2,7 +2,7 @@ import {
   ArrowLeft, ArrowUp, Backpack, Bot, Building2, Check, CircleAlert, Clock, Coins, Eclipse,
   Atom, Flame, Gem, HandFist, Hammer, Lock, Map, MessageCircle, Mountain, Orbit, Pause,
   Play, Rocket, Save, Settings, Shield, Skull, Sparkles, Star, Swords, Trash2,
-  TrendingDown, Trophy, Volume2, Wind, X, Zap, Leaf, type LucideIcon,
+  TrendingDown, Trophy, Volume2, VolumeX, Wind, X, Zap, Leaf, type LucideIcon,
 } from 'lucide-react';
 
 const icons = {
@@ -13,7 +13,7 @@ const icons = {
   play: Play, rocket: Rocket, save: Save, settings: Settings, shield: Shield,
   skull: Skull, dragon: Flame, sparkles: Sparkles, star: Star, swords: Swords,
   trash: Trash2, defeat: TrendingDown, trophy: Trophy, wind: Wind, close: X,
-  back: ArrowLeft, bolt: Zap, volume: Volume2, leaf: Leaf, up: ArrowUp, comet: Sparkles,
+  back: ArrowLeft, bolt: Zap, volume: Volume2, muted: VolumeX, leaf: Leaf, up: ArrowUp, comet: Sparkles,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;
