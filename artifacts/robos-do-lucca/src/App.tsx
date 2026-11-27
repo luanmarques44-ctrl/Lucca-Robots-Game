@@ -5,8 +5,9 @@ import {buildActionEffects} from './lib/robots/action-effects';
 import { robotModels } from './lib/robots';
 import { hardheadDamage, hardheadShield } from './lib/cabeca-dura';
 import { playGameSound, playPowerSound, soundEffectsEnabled, toggleSoundEffects, unlockGameAudio } from './lib/game-audio';
-import {buildLairMarkers,lairs,regionalGuides,regionalEncounter,retreatRadius} from './lib/regional-bosses';
+import {buildLairMarkers,regionalGuides,regionalEncounter,retreatRadius} from './lib/regional-bosses';
 import port from './data/port-quest.json';
+import { FORTRESS_BOSS, PORT_BOSS, countRegionalBadges, lairs, nextRegionalBoss } from './data/regional-lairs';
 import {buildPortQuest,crossesFlightRing} from './lib/port-quest';
 import quest from './data/tower-quest.json';
 import {actAtTower, buildTowerQuest, collectGear} from './lib/tower-quest';
@@ -385,7 +386,16 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       defeatedIdx=Math.max(defeatedIdx,idx);
       G.inventory=[...G.inventory,rollLoot(G.level+5,true),rollLoot(G.level+5,true)];
       playGameSound('success');
-      narrateLumi('Insígnia conquistada! Os equipamentos foram para a mochila.');
+      if (idx===FORTRESS_BOSS) {
+        narrateLumi('Fortaleza conquistada! Você protegeu o mundo dos robôs.');
+      } else if (portRings===port.rings.length) {
+        const next=nextRegionalBoss({defeated:regional,runwayLit:true,towerRepaired:tower.stage==='done'},player.position,pin);
+        if (next>=0) pin=lairs[next].region;
+        const remaining=4-countRegionalBadges(regional);
+        narrateLumi(remaining===0?'Você reuniu as quatro insígnias! A Fortaleza abriu.'
+          :remaining===1?'Você ganhou uma insígnia! Falta só mais uma.'
+          :`Você ganhou uma insígnia! Faltam ${remaining} para abrir a Fortaleza.`);
+      } else narrateLumi('Insígnia conquistada! Os equipamentos foram para a mochila.');
       removeBoss();
     }
     type LootDrop = {x:number; z:number; item:Item; mesh:THREE.Mesh; bobT:number};
@@ -632,9 +642,10 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       if(exploring){
         const {x,z}=player.position;
         if(boss&&Math.hypot(x-boss.location.x,z-boss.location.z)>retreatRadius)removeBoss();
-        const encounter=regionalEncounter(x,z,regional);
+        const battles={defeated:regional,runwayLit:portRings===port.rings.length,towerRepaired:tower.stage==='done'};
+        const encounter=regionalEncounter(x,z,battles);
         if(!boss&&encounter>=0)summonBoss(encounter,lairs[encounter]);
-        markers?.update(x,z,true,now);
+        markers?.update(x,z,battles,now);
         for (const patrol of patrols) {
           if (!spawnedPatrols.has(patrol) && Math.hypot(x-patrol.x,z-patrol.z)<62) {
             spawnEnemy(patrol);
@@ -642,7 +653,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
           }
         }
       }else{
-        markers?.update(0,0,false);
+        markers?.update(0,0);
       }
       const punches = inp.punches;
       inp.punches = 0;
@@ -842,7 +853,10 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
           addF(ring.x,ring.y+1.2,ring.z,portRings+'/'+port.rings.length,'#44f7c5',true);
           if(portRings===port.rings.length){
             G.zen+=port.reward;
-            narrateLumi('Pista acesa! Você ganhou '+port.reward+' moedas.');
+            const next=nextRegionalBoss({defeated:regional,runwayLit:true,towerRepaired:true},player.position,pin);
+            if (next>=0) pin=lairs[next].region;
+            const destination=next===PORT_BOSS?' Siga a seta até o Rei dos Raios.':' Siga a seta para continuar.';
+            narrateLumi('Pista acesa! Você ganhou '+port.reward+' moedas.'+(next>=0?destination:''));
           }else{
             narrateLumi('Anel aceso! Pouse antes de saltar para o próximo.');
           }
@@ -1017,7 +1031,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         addF(player.position.x,3.2,player.position.z,'Nível '+G.level,'#ffcc33',true);
       }
       const guide=plaza&&!celebrating&&!boss?.active
-        ? guideJourney({stage:plazaStage,tower,portRings},player.position,plaza.npc)
+        ? guideJourney({stage:plazaStage,tower,portRings,pin,defeated:regional},player.position,plaza.npc)
         : null;
       if (objectiveHalo) {
         objectiveHalo.visible=!!(guide?.cue && !talking &&
@@ -1036,10 +1050,10 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       }
       drawOverlay(now);
       if(frameN%6===0){const m=curMission();let mp_=0;if(m.type==='kill')mp_=Math.min(G.kills,m.target);else if(m.type==='item')mp_=Math.min(G.items,m.target);else if(m.type==='zone')mp_=G.visitedZones.has(m.target)?1:0;else if(m.type==='zen')mp_=Math.min(G.zen,m.target);
-        hudRef.current={debugReport,hp:G.hp,maxHp:G.maxHp,mp:G.mp,maxMp:G.maxMp,level:G.level,exp:G.exp,expNeed:expNeed(G.level),zen:progress.current.coins,zoneName:cz.name,zoneColor:cz.color,mission:{text:m.text,progress:mp_,target:m.type==='zone'?1:m.target},cds:{...cds},ready:{s1:G.mp>=12,s2:G.mp>=24},inventory:[...G.inventory],equipped:{...G.equipped},enemyNearby,shieldSeconds,bossActive:!!(boss&&boss.active),bossIdx:G.bossIdx};}
+        hudRef.current={debugReport,hp:G.hp,maxHp:G.maxHp,mp:G.mp,maxMp:G.maxMp,level:G.level,exp:G.exp,expNeed:expNeed(G.level),zen:progress.current.coins,zoneName:cz.name,zoneColor:cz.color,mission:{text:m.text,progress:mp_,target:m.type==='zone'?1:m.target},cds:{...cds},ready:{s1:G.mp>=12,s2:G.mp>=24},inventory:[...G.inventory],equipped:{...G.equipped},enemyNearby,shieldSeconds,bossActive:!!(boss&&boss.active),activeBossId:boss?.idx,bossIdx:G.bossIdx};}
       if (plaza && hudRef.current) {
         hudRef.current.plaza = {
-          stage: plazaStage, x:player.position.x,z:player.position.z,regionalGuide:exploring&&grounded?regionalGuides.findIndex(guide=>near(guide,2.5)):-1,nearPortal,nearGuide:exploring&&grounded&&near(quest.guide,2.55),nearChest:exploring&&grounded&&near(quest.chest,2.55),gliding,airborne:!grounded,airSpent:jetUsed||airborneBoost,fuel:jetUsed?jetTime/0.55:1,
+          stage: plazaStage, x:player.position.x,z:player.position.z,regionalGuide:exploring&&grounded?regionalGuides.findIndex(guide=>near(guide,2.5)):-1,nearPortal,nearGuide:exploring&&grounded&&near(quest.guide,2.55),nearChest:exploring&&grounded&&near(quest.chest,2.55),airborne:!grounded,airSpent:jetUsed||airborneBoost,
           talking,guide,guideHeading:guide?getGuideHeading(player.position,guide.target,viewYaw):null,
           canTalk: grounded && Math.hypot(player.position.x - plaza.npc.x, player.position.z - plaza.npc.z) < 2.7,
         };
@@ -1352,7 +1366,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   const [mapOpen,setMapOpen]=useState(false);
   const [towerDialog,setTowerDialog]=useState(false);
   const [guideLine,setGuideLine]=useState<(typeof regionalGuides)[number]|null>(null);
-  const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; x:number;z:number;regionalGuide:number;nearPortal:number;nearGuide:boolean;nearChest:boolean;gliding:boolean;airborne:boolean;airSpent:boolean;fuel:number;guide:JourneyGuide|null;guideHeading:ReturnType<typeof getGuideHeading>|null; talking: boolean; canTalk: boolean } | undefined : undefined;
+  const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; x:number;z:number;regionalGuide:number;nearPortal:number;nearGuide:boolean;nearChest:boolean;airborne:boolean;airSpent:boolean;guide:JourneyGuide|null;guideHeading:ReturnType<typeof getGuideHeading>|null; talking: boolean; canTalk: boolean } | undefined : undefined;
   function changePanel(open:SessionPanel) {
     const input=inputRef.current;
     Object.assign(input,{panel:open,keys:{},mx:0,my:0,lookDX:0,lookDY:0,
@@ -1398,12 +1412,13 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   const dest=from===4 || (pin!==from && portals.includes(pin)) ? pin : 4;
   const canTravel=exploring && from>=0 && dest!==from && portals.includes(dest);
   const currentRegion=exploring?regionAt(plazaHud.x,plazaHud.z):null;
-  const regionalBoss=[5,8,7,1,2].indexOf(currentRegion??-1);
+  const regionalBoss=lairs.findIndex(lair=>lair.region===currentRegion);
   const guide=plazaHud?.guide;
   const guideHeading=plazaHud?.guideHeading;
-  const showHeading=guide&&guideHeading&&!plazaHud?.talking&&!towerDialog&&!mapOpen&&!panel&&!guideLine;
-  let explorationGoal=guide?.label??'Explore o mapa';
-  if(!guide&&regionalBoss>=0&&!profile.bossProgress.regional.includes(regionalBoss)&&
+  const showHeading=guide&&guide.direction!==false&&guideHeading&&!plazaHud?.talking&&!towerDialog&&!mapOpen&&!panel&&!guideLine;
+  const activeLair=lairs[hud?.activeBossId];
+  let explorationGoal=activeLair?`Enfrente o ${activeLair.boss}`:guide?.label??'Explore o mapa';
+  if(!activeLair&&!guide&&regionalBoss>=0&&!profile.bossProgress.regional.includes(regionalBoss)&&
      (regionalBoss!==3||tower.stage==='done')&&(regionalBoss!==1||profile.world.portRings===port.rings.length)){
     explorationGoal=lairs[regionalBoss].hint;
   }
@@ -1426,7 +1441,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
       </div>
       {guide?.steps&&<div className="mission-progress" role="img" aria-label={`${guide.steps.current} de ${guide.steps.total}`}>
         {Array.from({length:guide.steps.total},(_,i)=><span key={i} className={i<guide.steps!.current?'done':undefined}>
-          <GameIcon name={i<guide.steps!.current?'check':guide.icon} size={19}/>
+          <GameIcon name={i<guide.steps!.current?'check':guide.steps!.icon??guide.icon} size={19}/>
         </span>)}
       </div>}
     </div> : <HUD hud={hud} clsId={clsId}/>}
@@ -1440,7 +1455,6 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
         aria-haspopup="dialog" aria-label="Inventário"><GameIcon name="backpack" size={32}/></button>
     </div>
     </div>
-    {clsId==='ostronauti' && exploring && plazaHud.airborne && !mapOpen && <div className="adventure-flight"><GameIcon name={plazaHud.gliding?'wind':'rocket'}/><meter aria-label="Energia do jato" min={0} max={1} value={plazaHud.fuel}/></div>}
     {canTravel&&!towerDialog&&!mapOpen&&!guideLine&&plazaHud.regionalGuide<0&&<button className="plaza-talk" onClick={()=>{inputRef.current.travel=true;narrateLumi('Vamos para '+regionNames[dest]);}}><GameIcon name="orbit"/> {regionNames[dest]}</button>}
     {!mapOpen&&!panel&&!guideLine&&!towerDialog&&!plazaHud?.talking&&!celebrating&&<Controls inputRef={inputRef} hud={hud} clsId={clsId} plazaMode={plazaMode} exploring={exploring}/>}
     {exploring&&!mapOpen&&!towerDialog&&plazaHud.nearGuide&&!(plazaHud.nearChest&&tower.stage==='chest')&&
@@ -1449,9 +1463,16 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
       <button className="plaza-talk" onClick={()=>{inputRef.current.towerAction='chest';}}><GameIcon name="backpack" size={22}/> Abrir baú</button>}
     {exploring&&!mapOpen&&!towerDialog&&!guideLine&&!hud?.bossActive&&plazaHud.regionalGuide>=0&&
       <button className="plaza-talk" onClick={()=>{
-        const guide=regionalGuides[plazaHud.regionalGuide];
+        const id=plazaHud.regionalGuide;
+        const guide=regionalGuides[id];
+        let line=guide.line;
+        if (profile.bossProgress.regional.includes(id)) line='Obrigado por ajudar! O caminho ficou seguro.';
+        else if (id===PORT_BOSS && profile.world.portRings<port.rings.length) line=port.instructions;
+        else if (id===FORTRESS_BOSS && countRegionalBadges(profile.bossProgress.regional)===4) {
+          line='Você trouxe as quatro insígnias! A entrada da Fortaleza está aberta.';
+        }
         Object.assign(inputRef.current,{readingTower:true,keys:{},mx:0,my:0,jump:0});
-        setGuideLine(guide);narrateLumi(guide.line);
+        setGuideLine({...guide,line});narrateLumi(line);
       }}><GameIcon name="speech" size={22}/> Conversar</button>}
     {guideLine&&<section className="plaza-dialogue" role="dialog" aria-label="Conversa com o guia">
       <strong>{guideLine.name}</strong><p>{guideLine.line}</p>

@@ -28,3 +28,7 @@ Marfim quente e latão desenham a margem das ilhas e as pontes. A água turquesa
 3. **Lago de lava no Distrito Vulcânico.** Aplicar o padrão visual validado na Praça a um lago de lava com margens de rocha escura, brilho quente e fluxo visível. Integrar o lago ao percurso do distrito com uma rota de travessia legível. Usar a cor, o movimento e o som da lava para sinalizar o perigo e garantir um ponto seguro de retorno perto da travessia.
 4. **Cabeça Dura dentro da partida.** Retomar o refinamento do rosto em movimento, da corrida e do escudo. Conferir na área renovada se o Lucca reconhece o robô e percebe quando o escudo está ativo.
 5. **Efeitos sonoros de jogabilidade.** Dar sons diferentes a passos no piso, na grama e na ponte, com ritmo próprio na corrida. Usar efeitos distintos para soco no ar, golpe acertado, dano recebido, poderes, pulo, pouso, coleta e passagem de missão. Manter os efeitos disponíveis offline e oferecer um botão de som nas configurações. A voz personalizada fica em uma etapa separada.
+
+## Depois do Porto Espacial
+
+Acender os três anéis indica o Rei dos Raios. A batalha acontece ao chegar ao local marcado. As quatro insígnias regionais abrem a Fortaleza. Depois de cada vitória, a seta mostra onde seguir, e as marcas na missão indicam quantas insígnias foram obtidas. O jogo guarda as vitórias e recompensa cada chefe uma vez.

@@ -16,7 +16,7 @@ const power=(name:string,icon:IconName,color:number,shape:PowerShape,reach:numbe
 
 export const actions:Record<ClassId,{run:number;air:AirMove;first:Attack;second:Attack}>={
   ostronauti:{run:10,air:air('Mochila a jato','rocket',5.2,0x65dfff,'orb'),
-    first:power('Pulso orbital','orbit',0x58efff,'orb',16,2.4), second:power('Bombardeio espacial','rocket',0x6fb6ff,'meteor',7,1.85)},
+    first:power('Pulso orbital','orbit',0x58efff,'orb',16,2.4), second:power('Bombardeio espacial','bomb',0x6fb6ff,'meteor',7,1.85)},
   senhorTempo:{run:9.6,air:air('Salto temporal','clock',7.4,0x74ffe6,'clock',0,.82),
     first:power('Pulso temporal','clock',0x62fff0,'clock',8,1.25,2.4), second:power('Parada temporal','pause',0xeecb77,'clock',8,1.7,3.4)},
   magico:{run:10.2,air:air('Impulso arcano','sparkles',8.4,0xdc99ff,'vortex',1.5,.62),

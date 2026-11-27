@@ -3,13 +3,14 @@ import port from '../data/port-quest.json';
 import tower from '../data/tower-quest.json';
 import { regionAt, towerRoadX } from './exploration';
 import type { Profile } from './profile';
+import { countRegionalBadges, FORTRESS_BOSS, lairs, nextRegionalBoss } from '../data/regional-lairs';
 
 type Position = { x:number; z:number };
 export type JourneyGuide = {
-  target:Position; icon:IconName; label:string; cue:boolean;
-  steps?:{ current:number; total:number };
+  target:Position; icon:IconName; label:string; cue:boolean; direction?:boolean;
+  steps?:{ current:number; total:number; icon?:IconName };
 };
-type JourneyProgress = Pick<Profile['world'],'stage'|'tower'|'portRings'>;
+type JourneyProgress = Pick<Profile['world'],'stage'|'tower'|'portRings'|'pin'> & {defeated:readonly number[]};
 
 function nextTowerRoadPoint(position:Position):Position {
   const {x,z}=position;
@@ -41,7 +42,17 @@ export function guideJourney(progress:JourneyProgress,position:Position,lumi:Pos
     return {target:tower.guide,icon:'speech',label:quest.stage==='turnIn'?'Volte até o Tico':'Fale com o Tico',cue:true};
   }
   const ring=port.rings[portRings];
-  if (!ring) return null;
+  if (!ring) {
+    if (progress.defeated.includes(FORTRESS_BOSS)) {
+      return {target:position,icon:'trophy',label:'Fortaleza conquistada!',cue:false,direction:false};
+    }
+    const next=nextRegionalBoss({defeated:progress.defeated,runwayLit:true,towerRepaired:true},position,progress.pin);
+    if (next<0) return null;
+    const lair=lairs[next];
+    const label=next===FORTRESS_BOSS?'Entre na Fortaleza':`Encontre o ${lair.boss}`;
+    return {target:lair,icon:lair.icon,label,cue:true,
+      steps:{current:countRegionalBadges(progress.defeated),total:4,icon:'star'}};
+  }
   const inPort=regionAt(position.x,position.z)===port.region;
   return {target:ring,icon:'rocket',label:inPort?'Pule pelo anel dourado':'Explore até o Porto Espacial',cue:inPort,
     steps:{current:portRings,total:port.rings.length}};

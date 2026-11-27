@@ -2,16 +2,10 @@ import * as THREE from 'three';
 import {portalPoint} from './exploration';
 import {buildRegionalGuide,guideNames} from './regional-guide';
 
-export const lairs=[
-  {x:338,z:-26,tint:0xff7845,name:'Distrito Vulcânico',hint:'Atravesse a ponte do lago de lava.'},
-  {x:265,z:270,tint:0x79e7fd,name:'Porto Espacial',hint:'Siga os cristais azuis para encontrar o Rei dos Raios.'},
-  {x:42,z:281,tint:0xff98d5,name:'Vale dos Espinhos',hint:'Siga os cristais rosa até o Titã de Ferro.'},
-  {x:37,z:-325,tint:0xcc9eff,name:'Torre do Tempo',hint:'Siga os cristais roxos até o Devorador do Tempo.'},
-  {x:339,z:-327,tint:0xffe085,name:'Fortaleza',hint:'Quatro insígnias abrem o caminho da Fortaleza.'},
-] as const;
-const regionIds=[5,8,7,1,2];
+import { bossAvailable, lairs, type BossProgress } from '../data/regional-lairs';
+
 export const regionalGuides=lairs.map((site,id)=>{
-  const point=portalPoint(regionIds[id]);
+  const point=portalPoint(site.region);
   const line = id===0
     ? 'Olá! Você pode nos ajudar, por favor? Atravesse a ponte do lago de lava e siga os cristais laranja até o Dragão Mecânico.'
     : site.hint;
@@ -19,8 +13,8 @@ export const regionalGuides=lairs.map((site,id)=>{
 });
 export const encounterRadius=15;
 export const retreatRadius=27;
-export function regionalEncounter(x:number,z:number,defeated:readonly number[]){
-  return lairs.findIndex((site,id)=>!defeated.includes(id)&&(id<4||[0,1,2,3].every(key=>defeated.includes(key)))&&
+export function regionalEncounter(x:number,z:number,progress:BossProgress){
+  return lairs.findIndex((site,id)=>bossAvailable(id,progress)&&
     Math.hypot(x-site.x,z-site.z)<encounterRadius);
 }
 
@@ -45,12 +39,15 @@ export function buildLairMarkers(){
     const robot=buildRegionalGuide(id,site.tint);
     robot.root.position.set(guide.x,0,guide.z);group.add(robot.root);
     root.add(group);
-    return {group,guide,robot};
+    return {group,guide,robot,ring,sign};
   });
-  return {root,update(x:number,z:number,enabled:boolean,time=0){
-    markers.forEach(({group,guide,robot},id)=>{
-      group.visible=enabled&&Math.hypot(x-lairs[id].x,z-lairs[id].z)<185;
-      if(group.visible)robot.animate(x-guide.x,z-guide.z,time);
+  return {root,update(x:number,z:number,progress?:BossProgress,time=0){
+    markers.forEach(({group,guide,robot,ring,sign},id)=>{
+      group.visible=!!progress&&Math.hypot(x-lairs[id].x,z-lairs[id].z)<185;
+      if (group.visible && progress) {
+        ring.visible=sign.visible=bossAvailable(id,progress);
+        robot.animate(x-guide.x,z-guide.z,time);
+      }
     });
   }};
 }

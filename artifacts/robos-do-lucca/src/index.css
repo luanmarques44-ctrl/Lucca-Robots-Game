@@ -449,14 +449,6 @@ img {
 .progress-settings input,.progress-settings textarea { width:100%; font:inherit; color:white; border-radius:6px; padding:5px 8px; background:#091d2d; border:1px solid #518296; user-select:text; -webkit-user-select:text; }
 .progress-settings textarea { height:64px; }
 
-.adventure-flight {
-  position:absolute; right:max(24px,env(safe-area-inset-right)); bottom:100px;
-  display:flex; align-items:center; gap:5px; background:#0b2c3de8;
-  color:#b0fff1; border-radius:12px; padding:5px 8px; pointer-events:none;
-}
-.adventure-flight meter {width:38px; height:12px;}
-
-.game-play-screen .journal-trigger { min-width:64px; }
 .regional-health {
   display:flex; align-items:center; gap:6px; color:#c1ffee; background:#132b3b;
   border-radius:10px; padding:5px 10px; pointer-events:none;
