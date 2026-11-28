@@ -4,6 +4,7 @@ import port from '../data/port-quest.json';
 import tower from '../data/tower-quest.json';
 import { regionAt, towerRoadX } from './exploration';
 import type { Profile } from './profile';
+import { lavaCrossingTarget } from './volcanic-lake';
 import { countRegionalBadges, FORTRESS_BOSS, lairs, nextRegionalBoss } from '../data/regional-lairs';
 
 type Position = { x:number; z:number };
@@ -35,12 +36,21 @@ export function guideJourney(progress:JourneyProgress,position:Position,lumi:Pos
       !progress.defeated.includes(entry.boss)&&!missionCleared(entry,progress.lairBeacons));
     if (!task) return null;
     const target=task.beacons.find(beacon=>!progress.lairBeacons.includes(beacon.id))!;
-    return {target,icon:task.icon,label:task.label,cue:true,steps:{
+    const localLava = task.boss===0 && regionAt(position.x,position.z)===task.region;
+    const waypoint = localLava ? lavaCrossingTarget(position,target) : target;
+    const crossing = waypoint!==target;
+    return {target:waypoint,icon:crossing?'up':task.icon,
+      label:crossing?'Siga as luzes da ponte':task.label,cue:true,steps:{ icon:task.icon,
       current:task.beacons.filter(beacon=>progress.lairBeacons.includes(beacon.id)).length,total:task.beacons.length,
     }};
   }
   const regionalTask=localTask();
   if (regionalTask) return regionalTask;
+  const dragon=lairs[0];
+  if (regionAt(position.x,position.z)===dragon.region && !progress.defeated.includes(0)) {
+    return {target:dragon,icon:dragon.icon,label:'Encontre o Dragão Mecânico',cue:true,
+      steps:{current:2,total:2,icon:'flame'}};
+  }
   if (quest.stage!=='done') {
     if (position.z>-288) return {target:nextTowerRoadPoint(position),icon:'clock',label:'Siga até a Torre do Tempo',cue:false};
     if (quest.stage==='collect') {

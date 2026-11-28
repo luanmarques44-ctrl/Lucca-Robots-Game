@@ -9,7 +9,7 @@ type LairMission = {
 };
 export const lairMissions = [
   {boss:0,region:5,label:'Acenda os dois faróis da lava',icon:'flame',color:0xffad65,
-    line:'Oi! Pode acender os dois faróis, por favor? Chegue perto de um em cada ponta da ponte.',
+    line:'Oi! Pode acender os dois faróis, por favor? Siga as luzes azuis da ponte.',
     unlocked:'Os dois faróis acenderam! Siga os cristais até o Dragão Mecânico.',
     beacons:[{id:'lava-west',x:305,z:1},{id:'lava-east',x:345,z:1}]},
   {boss:2,region:7,label:'Acenda os três cristais',icon:'gem',color:0xf5a4ff,

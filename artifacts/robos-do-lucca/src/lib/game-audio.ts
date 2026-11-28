@@ -23,6 +23,7 @@ const effects = {
   slam:{tones:[tone(102,40,.54,.25),tone(359,144,.19,.18)],noise:{gain:.34,cutoff:.18,length:.24}},
   shield:{tones:[tone(430,430,.23,.19),tone(645,645,.23,.20,.058),tone(860,860,.22,.21,.116)]},
   block:{tones:[tone(560,490,.25,.15),tone(830,720,.22,.16,.025)],noise:{gain:.18,cutoff:.33,length:.068}},
+  lavaAmbience:{tones:[tone(115,77,.36,.24),tone(183,121,.23,.29,.24),tone(135,91,.22,.22,.51)],noise:{gain:.48,cutoff:.1,length:.78}},
   lava:{tones:[tone(185,60,.31,.27),tone(309,91,.18,.27,.055)],noise:{gain:.37,cutoff:.23,length:.29}},
 } satisfies Record<string,Effect>;
 

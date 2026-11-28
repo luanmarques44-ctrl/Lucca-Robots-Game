@@ -14,7 +14,7 @@ import {buildPortQuest,crossesFlightRing} from './lib/port-quest';
 import quest from './data/tower-quest.json';
 import {actAtTower, buildTowerQuest, collectGear} from './lib/tower-quest';
 import {buildCityLagoon, bridgeFloor} from './lib/city-lagoon';
-import {buildVolcanicLake, lavaBridgeFloor, lavaShore, touchesLava} from './lib/volcanic-lake';
+import {buildVolcanicLake, lavaAudibleDistance, lavaBanks, lavaBridgeFloor, lavaShoreReached, nearestLavaBank, touchesLava} from './lib/volcanic-lake';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {coastalSky} from './lib/coastal-sky';
 import { AdventureMap, regionNames } from './components/AdventureMap';
@@ -332,6 +332,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     const restored=saved.world[sceneKey];
     player.position.set(restored.x, restored.y, restored.z);
     lastSupportY=restored.y;
+    let lavaBank=nearestLavaBank(restored.x), nextLavaSound=0;
     if (!plaza && obstacles.some(o=>Math.hypot(player.position.x-o.x,player.position.z-o.z)<o.r+0.72)) player.position.set(0,0,14);
     player.rotation.y=Math.PI;scene.add(player);
     const eCols=[0xaa5533,0x6644aa,0xaa4422,0x44aa66,0x8866aa,0xcc4422,0x4488cc];
@@ -828,17 +829,28 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
             exploring?walkingHeight:undefined,exploring?adventure!.solids:undefined);
         }
         if (exploring) {
+          const {x,z}=player.position;
+          if (contact==='floor') lavaBank=lavaShoreReached(x)??lavaBank;
+          if (now>=nextLavaSound) {
+            const distance=lavaAudibleDistance(x,z);
+            if (distance<24) {
+              playGameSound('lavaAmbience',.32*(1-distance/29));
+              nextLavaSound=now+1.5+distance*.025;
+            }
+          }
           if (touchesLava(player.position.x,player.position.y,player.position.z)) {
             fellIntoLava=true;
             playGameSound('lava');
-            player.position.set(lavaShore.x,walkingHeight(lavaShore.x,lavaShore.z),lavaShore.z);
+            const bank=lavaBanks[lavaBank];
+            player.position.set(bank.x,walkingHeight(bank.x,bank.z),bank.z);
             camAnchor.copy(player.position);
-            player.rotation.y=Math.PI/2;
-            viewYaw=cameraYaw=-Math.PI/2;
+            player.rotation.y=lavaBank==='west'?Math.PI/2:-Math.PI/2;
+            viewYaw=cameraYaw=-player.rotation.y;
+            needsFollow=false;
             contact='floor';
             dashTime=0;
             lastPositionTime=-Infinity;
-            addF(lavaShore.x,2.9,lavaShore.z,'Cuidado com a lava!','#ffba6b',true);
+            addF(bank.x,2.9,bank.z,'Siga as luzes da ponte!','#ffba6b',true);
           }
           const region=String(regionAt(player.position.x,player.position.z));
           if(!explored.includes(region)) explored=[...explored,region];
@@ -886,9 +898,9 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
           stepDistance-=stride;
           alternateStep=!alternateStep;
           const {x,y,z}=player.position;
-          const bridge=bridgeFloor(x,z)>0;
+          const bridge=bridgeFloor(x,z)>0||lavaBridgeFloor(x,z)>0;
           const plazaStone=y>.18||Math.hypot(x,z*13/17)<13;
-          const stone=!plaza||plazaStone||onTowerTrail(x,z)||regionAt(x,z)===5||lavaBridgeFloor(x,z)>0;
+          const stone=!plaza||plazaStone||onTowerTrail(x,z)||regionAt(x,z)===5;
           playGameSound(bridge?'bridge':stone?'stone':'grass',running?.82:.58,(running?1.06:1)*(alternateStep?.96:1.07));
         }
       } else stepDistance=0;
@@ -908,6 +920,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
             playGameSound(complete?'success':'collect');
             addF(beacon.x,2.4,beacon.z,complete?'CHEFÃO LIBERADO!':'ACESO!', '#ffe496',true);
             if (complete) {pin=task.region;speakGuide(task.unlocked);}
+            else if (task.boss===0) speakGuide('Primeiro farol aceso! Siga as luzes azuis da ponte até o outro.');
           }
         }
         regionalBeacons?.update(player.position.x,player.position.z,lairBeacons,exploring,now);

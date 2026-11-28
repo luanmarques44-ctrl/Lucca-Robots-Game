@@ -40,3 +40,5 @@ O Dragão Mecânico exige acender os dois faróis da ponte de lava. O Titã de F
 Entre a ponte da Cidade Central e a Torre do Tempo, o pavimento acompanha o terreno. Postes e árvores marcam as curvas, a margem da lagoa tem uma faixa de areia e vegetação, e a arcada identifica a chegada à Torre.
 
 Os diálogos de Lumi, Tico, moradores e guias regionais mostram um ícone da tarefa e um botão para repetir a fala com a voz em português do navegador. As falas pedem ajuda e indicam a ação da etapa atual, com agradecimentos ao concluir.
+
+O Distrito Vulcânico tem margens de basalto, lava em movimento e luzes turquesa dos dois lados da ponte. A seta indica a entrada da travessia quando necessário. Ao cair, o robô volta à última margem em que pisou e fica de frente para a ponte. Os faróis acesos continuam salvos.
