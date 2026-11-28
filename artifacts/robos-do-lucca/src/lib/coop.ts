@@ -3,7 +3,9 @@ import type { ClassId } from './profile';
 import type { BeaconId } from '../data/lair-missions';
 
 export const friendsTerminalPoint = {x:4.6,z:4.4};
-export const coopApi = import.meta.env.VITE_COOP_API_URL || (import.meta.env.DEV?'/api/coop':'');
+const pagesCoopApi='https://robos-do-lucca-salas.onrender.com/api/coop';
+export const coopApi = import.meta.env.VITE_COOP_API_URL ||
+  (import.meta.env.DEV ? '/api/coop' : import.meta.env.BASE_URL==='/Lucca-Robots-Game/' ? pagesCoopApi : '');
 const sessionKey='rdl:friends-room';
 
 export type Pose = {x:number;y:number;z:number;yaw:number;moving:boolean};
