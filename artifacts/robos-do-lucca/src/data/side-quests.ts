@@ -1,6 +1,6 @@
-import {trailGuides} from './trail-guides-data';
+import {trailGuides,wildGuide} from './trail-guides-data';
 
-export const sideQuestIds = ['ponte', 'torre'] as const;
+export const sideQuestIds = ['ponte', 'torre', 'cascata'] as const;
 export type SideQuestId = (typeof sideQuestIds)[number];
 export type SideQuestProgress = Record<SideQuestId, number>;
 
@@ -14,4 +14,8 @@ export const sideQuests = [
     request:'Oi! Pode juntar os dois cristais roxos da trilha, por favor?',
     complete:'Obrigada pelos cristais! A trilha já pode brilhar de novo.',
     points:[{x:4,z:-244},{x:2,z:-257}]},
+  {id:'cascata', guide:wildGuide, title:'Pingos da Mata', icon:'leaf', color:0x8af7ca, reward:55,
+    request:'Oi! Pode juntar dois pingos verdes, por favor? Siga a trilha de pedras até a cachoeira.',
+    complete:'Obrigada! Você encontrou os pingos e chegou à Cachoeira das Folhas.',
+    points:[{x:-295,z:-8.4},{x:-318,z:-6}]},
 ] as const;

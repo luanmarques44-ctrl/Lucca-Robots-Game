@@ -19,6 +19,7 @@ export function DiscoveryAlbum({world,onClose}:{world:Profile['world'];onClose:(
   const finds:Discovery[] = [
     {name:'Baú do Tico',icon:'chest',found:world.tower.stage==='done'},
     {name:'Baú de Brasa',icon:'chest',found:world.lavaChestOpened},
+    {name:'Cachoeira das Folhas',icon:'leaf',found:world.wildFallsSeen},
     ...sideQuests.map(({id,title,icon})=>({
       name:title,icon,found:world.sideQuests[id]===3,progress:Math.max(0,world.sideQuests[id]-1),
     })),

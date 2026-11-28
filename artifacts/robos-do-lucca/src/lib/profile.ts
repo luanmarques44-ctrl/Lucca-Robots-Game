@@ -22,7 +22,8 @@ const world = z.object({
   lairBeacons:z.array(z.enum(beaconIds)).max(beaconIds.length).default([]),
   lavaChestOpened:z.boolean().default(false),
   guidesMet:z.array(z.string().min(1).max(64)).optional(),
-  sideQuests:z.object({ponte:count.max(3),torre:count.max(3)}).default({ponte:0,torre:0}),
+  wildFallsSeen:z.boolean().default(false),
+  sideQuests:z.object({ponte:count.max(3),torre:count.max(3),cascata:count.max(3).default(0)}).default({ponte:0,torre:0,cascata:0}),
   tower:z.object({stage:z.enum(["offer","collect","turnIn","chest","done"]),gears:z.array(count.max(2)).max(3)}).default({stage:"offer",gears:[]}),
 }).transform(progress=>{
   // Old profiles recorded quest steps, including steps that required speaking to a guide.

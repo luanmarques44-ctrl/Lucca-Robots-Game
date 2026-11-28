@@ -50,3 +50,5 @@ O Álbum de Descobertas abre pelo ícone de livro no mapa. Mostra regiões visit
 O XP necessário sobe a cada nível. Patrulhas rendem mais na primeira vitória do que nas seguintes durante a sessão. Revanche rende moedas e menos XP que a primeira vitória, e objetivos de arena só pagam uma vez. A curva nova usa o XP e o nível já salvos. Chefões sinalizam o golpe perto do corpo com um anel laranja, alternam explosões e projéteis e ganham pressão na segunda fase. A Fortaleza mantém as quatro insígnias como requisito e oferece revanche a quem já a venceu.
 
 O Álbum também registra os 13 guias. Conversar com o mesmo guia de novo não aumenta a contagem. Perfis anteriores recuperam os encontros comprovados pelas missões já iniciadas.
+
+No Território Selvagem, Iara oferece Pingos da Mata. A trilha de pedras iluminada liga a entrada à Cachoeira das Folhas. Aproximar-se do mirante registra a cachoeira no Álbum, e juntar os dois pingos rende 55 moedas, uma vez por partida salva. Iara entra na seção Guias que conheci ao conversar.

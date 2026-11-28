@@ -1,3 +1,5 @@
+import {buildWildFalls,wildLookout} from './lib/wild-falls';
+import {wildGuide,wildRegion} from './data/trail-guides-data';
 import {DiscoveryAlbum} from './components/DiscoveryAlbum';
 import {sideQuests,type SideQuestId} from './data/side-quests';
 import {buildSideQuestMarkers} from './lib/side-quest-markers';
@@ -289,6 +291,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     let portRings=saved.world.portRings, lairBeacons=saved.world.lairBeacons;
     let lavaChestOpened=saved.world.lavaChestOpened;
     let sideProgress=saved.world.sideQuests;
+    let wildFallsSeen=saved.world.wildFallsSeen, nextWaterfallSound=0;
     const portScene=adventure?buildPortQuest():null;
     if(portScene)scene.add(portScene.root);
     const lastPortPosition=new THREE.Vector3();
@@ -307,6 +310,11 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     const lava = plaza ? buildVolcanicLake() : null;
     if (lava) scene.add(lava.root);
     const walkingHeight=(x:number,z:number)=>Math.max(adventure?.floor(x,z)??0,bridgeFloor(x,z),lavaBridgeFloor(x,z));
+    const wildFalls=plaza?buildWildFalls():null;
+    if (wildFalls && plaza) {
+      scene.add(wildFalls.root);
+      plaza.solids.push(...wildFalls.solids);
+    }
     const sideMarkers=plaza?buildSideQuestMarkers(walkingHeight):null;
     if (sideMarkers) scene.add(sideMarkers.root);
     const volcanicCache=plaza?buildVolcanicCache(walkingHeight):null;
@@ -536,7 +544,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       }
       const m = last.missions;
       const zone = plaza ? last.currentZone : G.zoneId;
-      if (last.world.sideQuests === sideProgress && last.world.lavaChestOpened === lavaChestOpened && last.world.lairBeacons === lairBeacons && last.world.portRings === portRings && last.world.tower === tower && last.world.explored === explored && last.world.portals === portals && last.world.pin === pin && last.world.returned === returned && last.world.scene === sceneKey && last.world.stage === plazaStage && last.world[sceneKey] === point &&
+      if (last.world.wildFallsSeen === wildFallsSeen && last.world.sideQuests === sideProgress && last.world.lavaChestOpened === lavaChestOpened && last.world.lairBeacons === lairBeacons && last.world.portRings === portRings && last.world.tower === tower && last.world.explored === explored && last.world.portals === portals && last.world.pin === pin && last.world.returned === returned && last.world.scene === sceneKey && last.world.stage === plazaStage && last.world[sceneKey] === point &&
           m.kills === G.kills && m.items === G.items && m.currentIdx === G.missionIdx && m.visited.length === G.visitedZones.size &&
           last.currentZone === zone && G.level === last.level && G.exp === last.xp && G.zen === last.coins &&
           G.inventory === last.inventory && G.equipped.arma === last.equipped.arma &&
@@ -544,7 +552,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       const run: SavedRun = {
         level:G.level, xp:G.exp, coins:G.zen, inventory:G.inventory, equipped:{...G.equipped},
         bossProgress:{defeatedIdx,regional},currentZone:zone, missions:{...m,completed:[...G.completed],currentIdx:G.missionIdx,kills:G.kills,items:G.items,visited:[...G.visitedZones]},
-        world:{...last.world,sideQuests:sideProgress,lavaChestOpened,lairBeacons,portRings,tower,explored,portals,pin,returned,scene:sceneKey,stage:plazaStage,[sceneKey]:point},
+        world:{...last.world,wildFallsSeen,sideQuests:sideProgress,lavaChestOpened,lairBeacons,portRings,tower,explored,portals,pin,returned,scene:sceneKey,stage:plazaStage,[sceneKey]:point},
       };
       progress.current = run;
       onProgress(run);
@@ -1012,6 +1020,20 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
             checkpoint();
           }
         }
+        if (exploring) {
+          const distance=Math.hypot(player.position.x-wildLookout.x,player.position.z-wildLookout.z);
+          if (distance<22 && now>=nextWaterfallSound) {
+            playGameSound('waterfall',.24*(1-distance/24));
+            nextWaterfallSound=now+1.4;
+          }
+          if (!wildFallsSeen && grounded && distance<3.4) {
+            wildFallsSeen=true;
+            playGameSound('collect',.65);
+            addF(wildLookout.x,player.position.y+3,wildLookout.z,'Cachoeira das Folhas', '#a2ffe0',false);
+            checkpoint(true);
+          }
+        }
+        wildFalls?.update(player.position.x,player.position.z,now,exploring);
         sideMarkers?.update(sideProgress,now,player.position.x,player.position.z);
         regionalBeacons?.update(player.position.x,player.position.z,lairBeacons,exploring,now);
         if(exploring && tower.stage==='collect'){
@@ -1277,8 +1299,12 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         icon:activeSide.icon,label:activeSide.title,cue:true,
         steps:{current:sideProgress[activeSide.id]-1,total:activeSide.points.length},
       };
+      const wildGuideGoal:JourneyGuide|null=exploring && sideProgress.cascata===0 &&
+        (pin===wildRegion || regionAt(player.position.x,player.position.z)===wildRegion)
+        ? {target:wildGuide,icon:'leaf',label:'Fale com a Iara',cue:true}
+        : null;
       const guide=plaza&&!celebrating&&!boss?.active
-        ? sideGuide ?? guideJourney({stage:plazaStage,tower,portRings,pin,lairBeacons,defeated:regional},player.position,plaza.npc)
+        ? sideGuide ?? wildGuideGoal ?? guideJourney({stage:plazaStage,tower,portRings,pin,lairBeacons,defeated:regional},player.position,plaza.npc)
         : null;
       if (objectiveHalo) {
         objectiveHalo.visible=!!(guide?.cue && !talking &&
