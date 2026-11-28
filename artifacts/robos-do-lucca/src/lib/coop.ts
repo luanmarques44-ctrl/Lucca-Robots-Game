@@ -10,7 +10,7 @@ const sessionKey='rdl:friends-room';
 
 export type Pose = {x:number;y:number;z:number;yaw:number;moving:boolean};
 type Player = {slot:number;approved:boolean;role:'host'|'guest';robot:ClassId|null;online:boolean;pos:Pose;hp:number;rare:boolean;strike:number;warp:number};
-export type Room = {id:string;code:string;expires:number;stage:'waiting'|'choosing'|'playing'|'won';capacity:number;me:Player;peers:Player[];
+export type Room = {id:string;code:string;expires:number;stage:'waiting'|'choosing'|'playing'|'won';capacity:number;region:number;bossId:number;bossReady:boolean;wins:{id:string;boss:number}[];me:Player;peers:Player[];
   lit:BeaconId[];boss:number;bossMax:number;warning:{x:number;z:number}|null;reward:number};
 export type CoopFrame = {room:Room|null;pose:Pose|null;hits:('punch'|'power'|'shield')[];recover?:Pose;connected:boolean};
 

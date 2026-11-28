@@ -24,7 +24,7 @@ const landmarks = [
 function center(id:number) {return {x:id%3*100+50,y:Math.floor(id/3)*100+50};}
 function mapCoord(world:number) {return Math.max(3,Math.min(297,(world+450)/3));}
 
-interface MapProps { x:number; z:number; visited:string[]; pin:number; onPin:(id:number)=>void; open:boolean; onAlbum:()=>void; onOpen:(value:boolean)=>void }
+interface MapProps { x:number; z:number; visited:string[]; pin:number; onPin:(id:number)=>void; open:boolean; onGroupTravel?:()=>void; onAlbum:()=>void; onOpen:(value:boolean)=>void }
 
 function Chart({x,z,visited,pin,compact}:{x:number;z:number;visited:string[];pin:number;compact:boolean}) {
   const pattern = useId();
@@ -57,7 +57,7 @@ function Chart({x,z,visited,pin,compact}:{x:number;z:number;visited:string[];pin
   </svg>;
 }
 
-export function AdventureMap({x,z,visited,pin,onPin,open,onOpen,onAlbum}:MapProps) {
+export function AdventureMap({x,z,visited,pin,onPin,open,onOpen,onAlbum,onGroupTravel}:MapProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const mapButton = useRef<HTMLButtonElement>(null);
   const current = Math.min(8,Math.floor(mapCoord(x)/100)+3*Math.floor(mapCoord(z)/100));
@@ -86,6 +86,9 @@ export function AdventureMap({x,z,visited,pin,onPin,open,onOpen,onAlbum}:MapProp
           <div className="adventure-destination" aria-live="polite"><small>Destino</small><svg viewBox="0 0 26 26" aria-hidden="true">{landmarks[target]}</svg><strong>{regionNames[target]}</strong></div>
           <button type="button" className="adventure-back adventure-album-trigger" onClick={onAlbum}
             aria-label="Abrir álbum de descobertas"><GameIcon name="album" size={28}/></button>
+          {onGroupTravel&&<button type="button" className="adventure-back" onClick={onGroupTravel}>
+            <GameIcon name="orbit" size={25}/> Viajar em grupo
+          </button>}
           <button className="adventure-back adventure-return" onClick={()=>onOpen(false)}>Voltar ao jogo</button>
         </section>
       </div>}

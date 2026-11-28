@@ -758,8 +758,11 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
           lairBeacons=shared.lit;
           playGameSound(shared.lit.length===2?'success':'collect');
         }
-        if(shared.lit.length===2&&shared.stage==='playing'&&!boss) summonBoss(0,lairs[0]);
-        if(shared.stage==='won'&&boss){removeBoss();playGameSound('success');}
+        if(boss&&(!shared.bossReady||boss.idx!==shared.bossId)){
+          removeBoss();
+          if(shared.stage==='won')playGameSound('success');
+        }
+        if(shared.bossReady&&!boss&&near(lairs[shared.bossId],90))summonBoss(shared.bossId,lairs[shared.bossId]);
         if(boss){boss.hp=shared.boss;boss.maxHp=shared.bossMax;boss.phase=shared.boss<=shared.bossMax/2?2:1;}
         bossTele.visible=!!shared.warning;
         if(shared.warning){
@@ -1117,8 +1120,8 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         for(const o of obstacles){const ox=player.position.x-o.x,oz=player.position.z-o.z,d=Math.hypot(ox,oz),min=o.r+0.72;if(d<min&&d>0.001){player.position.x+=ox/d*(min-d);player.position.z+=oz/d*(min-d);}}
       }
       if(coop){
-        player.position.x=THREE.MathUtils.clamp(player.position.x,275,375);
-        player.position.z=THREE.MathUtils.clamp(player.position.z,-55,39);
+        player.position.x=THREE.MathUtils.clamp(player.position.x,-449.5,449.5);
+        player.position.z=THREE.MathUtils.clamp(player.position.z,-449.5,449.5);
         coop.current.pose={x:player.position.x,y:player.position.y,z:player.position.z,yaw:player.rotation.y,moving};
       }
       const cz=getZoneAt(player.position.x,player.position.z);
@@ -1349,13 +1352,18 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         (pin===wildRegion || regionAt(player.position.x,player.position.z)===wildRegion)
         ? {target:wildGuide,icon:'leaf',label:'Fale com a Iara',cue:true}
         : null;
-      const coopTarget=shared && lairMissions[0].beacons.find(beacon=>!shared.lit.includes(beacon.id));
+      const sharedBoss=shared&&lairs[shared.bossId];
+      const sharedTask=shared&&lairMissions.find(task=>task.boss===shared.bossId);
+      const coopTarget=shared&&sharedTask?.beacons.find(beacon=>!shared.lit.includes(beacon.id));
       const coopGuide:JourneyGuide|null=shared ? (shared.stage==='won'
-        ? {target:player.position,icon:'trophy',label:'Vitória do grupo!',cue:false,direction:false}
-        : coopTarget
-          ? {target:lavaCrossingTarget(player.position,coopTarget),icon:'flame',label:'Acendam os dois faróis',cue:true,
-            steps:{current:shared.lit.length,total:2}}
-          : {target:lairs[0],icon:'swords',label:'Derrotem o Dragão Mecânico',cue:true}) : null;
+        ? {target:player.position,icon:'trophy',label:'Vitória! Escolham um destino no mapa',cue:false,direction:false}
+        : coopTarget&&sharedTask
+          ? {target:shared.bossId===0?lavaCrossingTarget(player.position,coopTarget):coopTarget,
+            icon:sharedTask.icon,label:shared.bossId===0?'Acendam os dois faróis':sharedTask.label,cue:true,
+            steps:{current:sharedTask.beacons.filter(beacon=>shared.lit.includes(beacon.id)).length,total:sharedTask.beacons.length}}
+          : sharedBoss
+            ? {target:sharedBoss,icon:'swords',label:'Derrotem o '+sharedBoss.boss,cue:true}
+            : null) : null;
       const guide=shared?coopGuide:plaza&&!celebrating&&!boss?.active
         ? sideGuide ?? wildGuideGoal ?? guideJourney({stage:plazaStage,tower,portRings,pin,lairBeacons,defeated:regional},player.position,plaza.npc)
         : null;
@@ -1714,7 +1722,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality,onCoopReward}: {onCoo
   const coopProgress=useRef<SavedRun>(progress.current);
   if(playingTogether){
     coopProgress.current={...progress.current,world:{...progress.current.world,stage:'lit',scene:'plaza',
-      plaza:room.me.pos,pin:5,portRings:0,lairBeacons:room.lit}};
+      plaza:room.me.pos,pin:room.region,portRings:0,lairBeacons:room.lit}};
   }
   const hudRef=useRef<any>(null),sizeRef=useRef({w:360,h:640}),overlayRef=useRef<HTMLCanvasElement>(null);
   const[hud,setHud]=useState<any>(null);
@@ -1726,6 +1734,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality,onCoopReward}: {onCoo
   const plazaMode=true;
   const [celebrationDismissed, setCelebrationDismissed] = useState(profile.world.stage==="lit");
   const [mapOpen,setMapOpen]=useState(false);
+  const [groupDestination,setGroupDestination]=useState<number|null>(null);
   const [towerDialog,setTowerDialog]=useState(false);
   const [guideLine,setGuideLine]=useState<{name:string;line:string;icon:IconName;hasCacheHint?:boolean;sideQuest?:SideQuestId}|null>(null);
   const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; x:number;z:number;regionalGuide:number;resident:number;rematch:number;nearPortal:number;nearGuide:boolean;nearChest:boolean;nearVolcanicCache:boolean;nearFriends:boolean;airborne:boolean;airSpent:boolean;guide:JourneyGuide|null;guideHeading:ReturnType<typeof getGuideHeading>|null; talking: boolean; canTalk: boolean } | undefined : undefined;
@@ -1762,15 +1771,21 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality,onCoopReward}: {onCoo
   const dialogue = plazaHud?.stage === 'return' ? lumiLines.return : lumiLines.arrival;
   useEffect(() => () => { if (canNarrate()) window.speechSynthesis.cancel(); }, []);
   useEffect(()=>{
-    if(playingTogether&&room?.stage==='won'){
+    if(playingTogether&&room?.wins?.length){
       const patch=onCoopReward(room);
       if(patch)progress.current={...progress.current,...patch};
     }
-  },[playingTogether,room?.stage,room?.id,onCoopReward]);
+  },[playingTogether,room?.wins?.length,room?.id,onCoopReward]);
   useEffect(()=>{
     if(playingTogether){inputRef.current.panel=null;setPanel(null);setMapOpen(false);}
     else if(friends.active){inputRef.current.panel='friends';setPanel('friends');}
   },[playingTogether,friends.active]);
+  useEffect(()=>{
+    if(!playingTogether)return;
+    inputRef.current.mapOpen=false;
+    setMapOpen(false);
+    setGroupDestination(null);
+  },[playingTogether,room?.region]);
   const celebrating = !playingTogether&&plazaHud?.stage === 'lit' && !celebrationDismissed;
   const exploring = (playingTogether||plazaHud?.stage==='lit') && !!plazaHud && !celebrating;
   const {portals,pin,tower}=profile.world;
@@ -1809,7 +1824,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality,onCoopReward}: {onCoo
   }
   const missionIcon = plazaHud?.stage==='cell' ? 'up' : plazaHud?.stage==='lit' ? 'check' : 'speech';
   const c=CLASSES[displayRobot];
-  const portalSwap=playingTogether && !!plazaHud && Math.hypot(plazaHud.x-300,plazaHud.z)<=8;
+  const portalSwap=playingTogether && !!plazaHud && portalAt(plazaHud.x,plazaHud.z)>=0;
   return(<div className="game-play-screen" onPointerDownCapture={unlockGameAudio} style={{position:'fixed',inset:0,overflow:'hidden',background:'#7bceef'}}>
     <Scene3D key={playingTogether?room.id+displayRobot:clsId} clsId={displayRobot} coop={playingTogether?friends.frame:undefined} inputRef={inputRef} hudRef={hudRef} overlayRef={overlayRef} sizeRef={sizeRef} qualityRef={qualityRef} plazaMode={plazaMode} progress={playingTogether?coopProgress:progress} onProgress={onProgress}/>
     <canvas ref={overlayRef} style={{position:'absolute',inset:0,zIndex:2,pointerEvents:'none'}}/>
@@ -1817,7 +1832,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality,onCoopReward}: {onCoo
     <div className="game-hud-dock">
     <div className="game-hud-guide" data-map={exploring&&!towerDialog&&!guideLine?true:undefined}>
     {plazaMode ? <div className="plaza-goal">
-      <strong>{playingTogether?'Distrito Vulcânico':exploring?regionNames[regionAt(plazaHud.x,plazaHud.z)]:'Praça do Farol'}</strong>
+      <strong>{exploring?regionNames[regionAt(plazaHud.x,plazaHud.z)]:'Praça do Farol'}</strong>
       <div className="mission-guidance">
         {showHeading&&<span className="mission-direction" aria-hidden="true" data-near={guideHeading.near}>
           {guideHeading.near?<GameIcon name={guide.icon} size={23}/>:
@@ -1831,9 +1846,16 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality,onCoopReward}: {onCoo
         </span>)}
       </div>}
     </div> : <HUD hud={hud} clsId={clsId}/>}
-    {!playingTogether&&exploring&&!towerDialog&&!guideLine&&<AdventureMap x={plazaHud.x} z={plazaHud.z} visited={profile.world.explored} pin={pin} open={mapOpen}
+    {exploring&&!towerDialog&&!guideLine&&<AdventureMap x={plazaHud.x} z={plazaHud.z}
+      visited={playingTogether?regionNames.map((_,id)=>String(id)):profile.world.explored}
+      pin={playingTogether?groupDestination??room.region:pin} open={mapOpen}
+      onGroupTravel={playingTogether&&room.me.role==='host'&&!friends.busy?()=>{
+        void friends.send('travel',{region:groupDestination??room.region});
+        inputRef.current.mapOpen=false;
+        setMapOpen(false);
+      }:undefined}
       onAlbum={()=>{inputRef.current.mapOpen=false;setMapOpen(false);changePanel('album');}}
-      onPin={id=>{inputRef.current.pinRequest=id;}} onOpen={value=>{Object.assign(inputRef.current,{mapOpen:value,keys:{},mx:0,my:0,lookDX:0,lookDY:0,jump:0});setMapOpen(value);}}/>}
+      onPin={id=>{if(playingTogether)setGroupDestination(id);else inputRef.current.pinRequest=id;}} onOpen={value=>{Object.assign(inputRef.current,{mapOpen:value,keys:{},mx:0,my:0,lookDX:0,lookDY:0,jump:0});setMapOpen(value);}}/>}
     </div>
     <div className="game-hud-utility">
     {hud?.bossActive&&<meter className="game-sr-only" aria-label="Vida do chefão" min={0} max={hud.bossMaxHp} value={Math.max(0,hud.bossHp)}/>}
@@ -1854,7 +1876,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality,onCoopReward}: {onCoo
       <GameIcon name="robot" size={26}/> Trocar robô
     </button>}
     {playingTogether&&<div className="coop-status" role="status">{friends.error||(room.peers.some(peer=>!peer.online)?'Esperando alguém voltar…':
-      room.stage==='won'?'Vitória do grupo! +120 moedas':'Grupo conectado')}</div>}
+      room.stage==='won'?'Vitória do grupo!':'Grupo conectado')}</div>}
     {rematchId>=0&&!mapOpen&&!panel&&!towerDialog&&!guideLine&&!hud?.bossActive&&
       <button type="button" className="plaza-talk rematch-button" onClick={()=>{inputRef.current.rematch=true;}}>
         <GameIcon name="swords" size={23}/> Revanche
@@ -2061,12 +2083,14 @@ export default function App(){
   const record = useCallback((patch:Partial<Profile>) => { void savePatch(patch).catch(()=>{}); },[savePatch]);
   const claimCoopReward=useCallback((room:Room)=>{
     const current=profileRef.current;
-    if(!current||room.stage!=='won'||!room.reward||current.coopRewards.includes(room.id))return null;
-    const regional=current.bossProgress.regional;
-    const patch={coins:current.coins+room.reward,
-      bossProgress:{defeatedIdx:Math.max(current.bossProgress.defeatedIdx,0),regional:regional.includes(0)?regional:[...regional,0]},
+    if(!current)return null;
+    const earned=room.wins.filter(win=>!current.coopRewards.includes(win.id));
+    if(!earned.length)return null;
+    const ids=earned.map(win=>win.boss);
+    const patch={coins:current.coins+earned.length*120,
+      bossProgress:{defeatedIdx:Math.max(current.bossProgress.defeatedIdx,...ids),regional:[...new Set([...current.bossProgress.regional,...ids])]},
       world:{...current.world,lairBeacons:[...new Set([...current.world.lairBeacons,...room.lit])]}};
-    record({...patch,coopRewards:[...current.coopRewards,room.id]});
+    record({...patch,coopRewards:[...current.coopRewards,...earned.map(win=>win.id)]});
     return patch;
   },[record]);
   if(saveError) return <main className="progress-backdrop"><section className="progress-settings" role="alert"><h2>Progresso</h2><p>{saveError}</p>
