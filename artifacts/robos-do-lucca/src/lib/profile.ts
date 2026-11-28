@@ -1,3 +1,4 @@
+import {beaconIds} from '../data/lair-missions';
 import { z } from 'zod';
 
 const robot = z.enum(['ostronauti','senhorTempo','magico','espinhoso','martelaca','lancaChamas','cabecaDura']);
@@ -17,6 +18,7 @@ const world = z.object({
   explored:z.array(z.string().regex(/^[0-8]$/)).default(['4']), portals:z.array(count.max(8)).default([4]),
   pin:count.max(8).default(1), returned:z.boolean().default(false),
   portRings:count.max(3).default(0),
+  lairBeacons:z.array(z.enum(beaconIds)).max(beaconIds.length).default([]),
   tower:z.object({stage:z.enum(["offer","collect","turnIn","chest","done"]),gears:z.array(count.max(2)).max(3)}).default({stage:"offer",gears:[]}),
 });
 const spawn = () => ({x:0,y:0,z:14});

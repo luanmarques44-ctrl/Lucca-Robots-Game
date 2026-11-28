@@ -7,6 +7,8 @@ import { hardheadDamage, hardheadShield } from './lib/cabeca-dura';
 import { playGameSound, playPowerSound, soundEffectsEnabled, toggleSoundEffects, unlockGameAudio } from './lib/game-audio';
 import {buildLairMarkers,regionalGuides,regionalEncounter,regionalRematchAt,retreatRadius} from './lib/regional-bosses';
 import port from './data/port-quest.json';
+import {lairMissions,missionCleared} from './data/lair-missions';
+import {buildLairBeacons} from './lib/lair-beacons';
 import { FORTRESS_BOSS, PORT_BOSS, countRegionalBadges, lairs, nextRegionalBoss } from './data/regional-lairs';
 import {buildPortQuest,crossesFlightRing} from './lib/port-quest';
 import quest from './data/tower-quest.json';
@@ -24,7 +26,7 @@ import { loadProfile, saveProfile, qualities, type Profile, type Item, type Clas
 import { qualityNames, controlRenderer } from './lib/render-quality';
 import { ProgressSettings } from './components/ProgressSettings';
 import cityArtwork from './assets/IMG_4581_1780875254934.webp';
-import { combatDamage, patrolStats, regionalBossHealth, regionalBossReward } from './lib/combat-balance';
+import { combatDamage, patrolStats, regionalBossHealth, regionalBossHit, regionalBossReward } from './lib/combat-balance';
 import { buildTrailGuides, trailGuides } from './lib/trail-guides';
 import { GameIcon, type IconName } from './components/GameIcon';
 import { buildLighthousePlaza, moveInPlaza, PLAZA_GOALS, type PlazaStage } from './lib/lighthouse-plaza';
@@ -280,7 +282,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     const towerScene=adventure?buildTowerQuest():null;
     if(towerScene)scene.add(towerScene.root);
     let tower=saved.world.tower;
-    let portRings=saved.world.portRings;
+    let portRings=saved.world.portRings, lairBeacons=saved.world.lairBeacons;
     const portScene=adventure?buildPortQuest():null;
     if(portScene)scene.add(portScene.root);
     const lastPortPosition=new THREE.Vector3();
@@ -299,6 +301,8 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     const lava = plaza ? buildVolcanicLake() : null;
     if (lava) scene.add(lava.root);
     const walkingHeight=(x:number,z:number)=>Math.max(adventure?.floor(x,z)??0,bridgeFloor(x,z),lavaBridgeFloor(x,z));
+    const regionalBeacons=plaza?buildLairBeacons(walkingHeight):null;
+    if (regionalBeacons) scene.add(regionalBeacons.root);
     const trail=plaza?buildTrailGuides(walkingHeight):null;
     if (trail && plaza) {
       scene.add(trail.root);
@@ -380,7 +384,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       arenaRing.position.set(location.x,0.06,location.z);arenaRing.visible=true;
       const hp=plaza?regionalBossHealth(def.hp,G.level,G.equipped.arma?.atk??0,rematch):def.hp+G.level*45;
       boss={active:true,idx,location,rematch,g:bg,hp,maxHp:hp,phase:1,flash:0,atkTimer:2.1,lastMelee:clock.elapsedTime,
-        headY:bg.userData.headY,accent:def.accent,accentHex:def.accentHex,ud:bg.userData};
+        nextHit:0,phaseReady:0,headY:bg.userData.headY,accent:def.accent,accentHex:def.accentHex,ud:bg.userData};
       addF(location.x,bg.userData.headY+1.5,location.z,def.name,def.accentHex,true);
     }
     function removeProjectile(index:number) {
@@ -401,7 +405,28 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       arenaRing.visible=false;bossTele.visible=false;teleT=-1;boss=null;slowUntil=0;
     }
     function spawnBProj(b: any){const m=new THREE.Mesh(SP(0.42,8,8),GMAT(b.accent));m.position.set(b.g.position.x,b.headY*0.6,b.g.position.z);const dxp=player.position.x-b.g.position.x,dzp=player.position.z-b.g.position.z,dir=Math.atan2(dxp,dzp)+(Math.random()-0.5)*0.45,sp=11;scene.add(m);bProj.push({mesh:m,vx:Math.sin(dir)*sp,vz:Math.cos(dir)*sp,t:3});}
-    function hitBoss(dmg: number){if(!boss||!boss.active)return;const crit=Math.random()<0.15;if(crit)dmg=Math.round(dmg*1.8);boss.hp-=dmg;boss.flash=1;playGameSound('strike',.93,.78);addF(boss.g.position.x,boss.headY,boss.g.position.z,String(dmg),crit?'#ffcc33':'#ffffff',crit);if(boss.phase===1&&boss.hp<=boss.maxHp*0.5){boss.phase=2;addF(boss.g.position.x,boss.headY+1,boss.g.position.z,'FASE 2!',boss.accentHex,true);}if(boss.hp<=0)defeatBoss();}
+    function hitBoss(rawDamage:number) {
+      if (!boss?.active) return;
+      const now=clock.elapsedTime;
+      if (now<boss.nextHit || now<boss.phaseReady) return;
+      const crit=Math.random()<.15;
+      const damage=crit?Math.round(rawDamage*1.55):rawDamage;
+      const previous=boss.hp;
+      const hit=regionalBossHit(previous,boss.maxHp,damage,boss.phase,boss.rematch);
+      boss.hp=hit.hp;
+      boss.nextHit=now+.16;
+      boss.flash=1;
+      playGameSound('strike',.93,.78);
+      addF(boss.g.position.x,boss.headY,boss.g.position.z,String(previous-hit.hp),crit?'#ffcc33':'#fff',crit);
+      if (hit.changedPhase) {
+        boss.phase=2;
+        boss.phaseReady=now+.9;
+        boss.atkTimer=1.05;
+        addF(boss.g.position.x,boss.headY+1,boss.g.position.z,'FASE 2!',boss.accentHex,true);
+        playGameSound('slam',.72);
+      }
+      if (boss.hp<=0) defeatBoss();
+    }
     function defeatBoss(){
       if(!boss)return;
       const {idx,g,headY,rematch}=boss;
@@ -422,7 +447,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       if (idx===FORTRESS_BOSS) {
         narrateLumi('Fortaleza conquistada! Você protegeu o mundo dos robôs.');
       } else if (portRings===port.rings.length) {
-        const next=nextRegionalBoss({defeated:regional,runwayLit:true,towerRepaired:tower.stage==='done'},player.position,pin);
+        const next=nextRegionalBoss({defeated:regional,runwayLit:true,towerRepaired:tower.stage==='done',lit:lairBeacons},player.position,pin);
         if (next>=0) pin=lairs[next].region;
         const remaining=4-countRegionalBadges(regional);
         narrateLumi(remaining===0?'Você reuniu as quatro insígnias! A Fortaleza abriu.'
@@ -488,7 +513,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       }
       const m = last.missions;
       const zone = plaza ? last.currentZone : G.zoneId;
-      if (last.world.portRings === portRings && last.world.tower === tower && last.world.explored === explored && last.world.portals === portals && last.world.pin === pin && last.world.returned === returned && last.world.scene === sceneKey && last.world.stage === plazaStage && last.world[sceneKey] === point &&
+      if (last.world.lairBeacons === lairBeacons && last.world.portRings === portRings && last.world.tower === tower && last.world.explored === explored && last.world.portals === portals && last.world.pin === pin && last.world.returned === returned && last.world.scene === sceneKey && last.world.stage === plazaStage && last.world[sceneKey] === point &&
           m.kills === G.kills && m.items === G.items && m.currentIdx === G.missionIdx && m.visited.length === G.visitedZones.size &&
           last.currentZone === zone && G.level === last.level && G.exp === last.xp && G.zen === last.coins &&
           G.inventory === last.inventory && G.equipped.arma === last.equipped.arma &&
@@ -496,7 +521,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       const run: SavedRun = {
         level:G.level, xp:G.exp, coins:G.zen, inventory:G.inventory, equipped:{...G.equipped},
         bossProgress:{defeatedIdx,regional},currentZone:zone, missions:{...m,completed:[...G.completed],currentIdx:G.missionIdx,kills:G.kills,items:G.items,visited:[...G.visitedZones]},
-        world:{...last.world,portRings,tower,explored,portals,pin,returned,scene:sceneKey,stage:plazaStage,[sceneKey]:point},
+        world:{...last.world,lairBeacons,portRings,tower,explored,portals,pin,returned,scene:sceneKey,stage:plazaStage,[sceneKey]:point},
       };
       progress.current = run;
       onProgress(run);
@@ -675,7 +700,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       if(exploring){
         const {x,z}=player.position;
         if(boss&&Math.hypot(x-boss.location.x,z-boss.location.z)>retreatRadius)removeBoss();
-        const battles={defeated:regional,runwayLit:portRings===port.rings.length,towerRepaired:tower.stage==='done'};
+        const battles={defeated:regional,runwayLit:portRings===port.rings.length,towerRepaired:tower.stage==='done',lit:lairBeacons};
         const encounter=regionalEncounter(x,z,battles);
         if (!boss && inp.rematch && grounded) {
           const replay=regionalRematchAt(x,z,regional);
@@ -872,6 +897,19 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
           plazaStage = 'return';
           playGameSound('collect');
         }
+        if (exploring && grounded && !fellIntoLava) {
+          const task=lairMissions.find(mission=>mission.region===regionAt(player.position.x,player.position.z)&&
+            !regional.includes(mission.boss));
+          const beacon=task?.beacons.find(point=>!lairBeacons.includes(point.id)&&near(point,1.18));
+          if (task && beacon) {
+            lairBeacons=[...lairBeacons,beacon.id];
+            const complete=missionCleared(task,lairBeacons);
+            playGameSound(complete?'success':'collect');
+            addF(beacon.x,2.4,beacon.z,complete?'CHEFÃO LIBERADO!':'ACESO!', '#ffe496',true);
+            if (complete) {pin=task.region;narrateLumi(task.unlocked);}
+          }
+        }
+        regionalBeacons?.update(player.position.x,player.position.z,lairBeacons,exploring,now);
         if(exploring && tower.stage==='collect'){
           const gear=quest.gears.findIndex((point,i)=>!tower.gears.includes(i)&&near(point,1.4));
           if(gear>=0){
@@ -891,7 +929,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
           addF(ring.x,ring.y+1.2,ring.z,portRings+'/'+port.rings.length,'#44f7c5',true);
           if(portRings===port.rings.length){
             G.zen+=port.reward;
-            const next=nextRegionalBoss({defeated:regional,runwayLit:true,towerRepaired:true},player.position,pin);
+            const next=nextRegionalBoss({defeated:regional,runwayLit:true,towerRepaired:true,lit:lairBeacons},player.position,pin);
             if (next>=0) pin=lairs[next].region;
             const destination=next===PORT_BOSS?' Siga a seta até o Rei dos Raios.':' Siga a seta para continuar.';
             narrateLumi('Pista acesa! Você ganhou '+port.reward+' moedas.'+(next>=0?destination:''));
@@ -1082,7 +1120,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       }
       if (trail) nearbyResident=trail.update(player.position.x,player.position.y,player.position.z,exploring,now);
       const guide=plaza&&!celebrating&&!boss?.active
-        ? guideJourney({stage:plazaStage,tower,portRings,pin,defeated:regional},player.position,plaza.npc)
+        ? guideJourney({stage:plazaStage,tower,portRings,pin,lairBeacons,defeated:regional},player.position,plaza.npc)
         : null;
       if (objectiveHalo) {
         objectiveHalo.visible=!!(guide?.cue && !talking &&
@@ -1532,7 +1570,8 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
       <button className="plaza-talk" onClick={()=>{
         const id=plazaHud.regionalGuide;
         const guide=regionalGuides[id];
-        let line=guide.line;
+        const mission=lairMissions.find(task=>task.boss===id);
+        let line=mission&&!missionCleared(mission,profile.world.lairBeacons)?mission.line:guide.line;
         if (profile.bossProgress.regional.includes(id)) line='Obrigado por ajudar! O caminho ficou seguro.';
         else if (id===PORT_BOSS && profile.world.portRings<port.rings.length) line=port.instructions;
         else if (id===FORTRESS_BOSS && countRegionalBadges(profile.bossProgress.regional)===4) {

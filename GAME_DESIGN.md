@@ -34,3 +34,5 @@ Marfim quente e latão desenham a margem das ilhas e as pontes. A água turquesa
 Acender os três anéis indica o Rei dos Raios. A batalha acontece ao chegar ao local marcado. As quatro insígnias regionais abrem a Fortaleza. Depois de cada vitória, a seta mostra onde seguir, e as marcas na missão indicam quantas insígnias foram obtidas. O jogo guarda as vitórias e recompensa cada chefe uma vez.
 
 Os moradores do caminho oferecem avisos curtos com indicação por ícone. Patrulhas mais fortes incluem guardas pesados que sinalizam o ataque. Voltar ao círculo de um chefe vencido permite iniciar uma revanche mais forte. A revanche rende moedas e XP.
+
+O Dragão Mecânico exige acender os dois faróis da ponte de lava. O Titã de Ferro exige acender os três cristais do vale. O Devorador do Tempo exige o baú concluído do Tico, o Rei dos Raios exige os três anéis da pista e a Fortaleza exige as quatro insígnias. As ativações são salvas conforme acontecem. A segunda fase dos chefes começa na metade da vida, com um breve aviso antes de receberem novos golpes.

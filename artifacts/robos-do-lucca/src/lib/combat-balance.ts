@@ -9,7 +9,7 @@ export function patrolStats(level:number,guard:boolean) {
 }
 
 export function regionalBossHealth(base:number,level:number,attack:number,rematch:boolean) {
-  return Math.round((base*.69+level*25+Math.min(160,attack)*2.75)*(rematch?1.17:1));
+  return Math.round((base*.83+level*29+attack*1.45)*(rematch?1.22:1));
 }
 
 export function combatDamage(raw:number,defense:number) {
@@ -18,4 +18,11 @@ export function combatDamage(raw:number,defense:number) {
 
 export function regionalBossReward(id:number,rematch:boolean) {
   return rematch ? {coins:95+id*35,xp:150+id*55} : {coins:300+id*160,xp:400+id*220};
+}
+
+
+export function regionalBossHit(hp:number,maxHp:number,damage:number,phase:1|2,rematch:boolean) {
+  const cap=phase===1?(rematch?.10:.12):(rematch?.075:.09);
+  const next=Math.max(phase===1?Math.ceil(maxHp/2):0,hp-Math.max(1,Math.min(damage,Math.floor(maxHp*cap))));
+  return {hp:next, changedPhase:phase===1&&next===Math.ceil(maxHp/2)};
 }

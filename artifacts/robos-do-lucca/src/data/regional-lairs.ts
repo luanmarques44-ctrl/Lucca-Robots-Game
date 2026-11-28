@@ -1,4 +1,5 @@
 import type { IconName } from '../components/GameIcon';
+import {lairMissions,missionCleared,type BeaconId} from './lair-missions';
 
 type Lair = { x:number; z:number; tint:number; name:string; hint:string; boss:string; icon:IconName; region:number };
 export const lairs = [
@@ -22,6 +23,7 @@ export type BossProgress = {
   defeated:readonly number[];
   runwayLit:boolean;
   towerRepaired:boolean;
+  lit:readonly BeaconId[];
 };
 
 export const countRegionalBadges = (defeated:readonly number[]) =>
@@ -32,18 +34,19 @@ export function bossAvailable(id:number,progress:BossProgress) {
   if (id===PORT_BOSS) return progress.runwayLit;
   if (id===3) return progress.towerRepaired;
   if (id===FORTRESS_BOSS) return countRegionalBadges(progress.defeated)===regionalIds.length;
-  return id===0||id===2;
+  const mission=lairMissions.find(task=>task.boss===id);
+  return !!mission&&missionCleared(mission,progress.lit);
 }
 
 export function nextRegionalBoss(progress:BossProgress,position:{x:number;z:number},pin:number) {
   if (!progress.runwayLit) return -1;
   if (bossAvailable(PORT_BOSS,progress)) return PORT_BOSS;
   if (bossAvailable(FORTRESS_BOSS,progress)) return FORTRESS_BOSS;
-  const marked = regionalIds.find(id=>lairs[id].region===pin && bossAvailable(id,progress));
+  const marked = regionalIds.find(id=>lairs[id].region===pin && !progress.defeated.includes(id));
   if (marked!==undefined) return marked;
   let nearest=-1, distance=Infinity;
   for (const id of regionalIds) {
-    if (!bossAvailable(id,progress)) continue;
+    if (progress.defeated.includes(id)) continue;
     const lair=lairs[id], next=Math.hypot(position.x-lair.x,position.z-lair.z);
     if (next<distance) {nearest=id;distance=next;}
   }

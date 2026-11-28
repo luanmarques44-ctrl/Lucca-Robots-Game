@@ -1,3 +1,4 @@
+import {lairMissions,missionCleared} from '../data/lair-missions';
 import type { IconName } from '../components/GameIcon';
 import port from '../data/port-quest.json';
 import tower from '../data/tower-quest.json';
@@ -10,7 +11,7 @@ export type JourneyGuide = {
   target:Position; icon:IconName; label:string; cue:boolean; direction?:boolean;
   steps?:{ current:number; total:number; icon?:IconName };
 };
-type JourneyProgress = Pick<Profile['world'],'stage'|'tower'|'portRings'|'pin'> & {defeated:readonly number[]};
+type JourneyProgress = Pick<Profile['world'],'stage'|'tower'|'portRings'|'pin'|'lairBeacons'> & {defeated:readonly number[]};
 
 function nextTowerRoadPoint(position:Position):Position {
   const {x,z}=position;
@@ -29,6 +30,17 @@ export function guideJourney(progress:JourneyProgress,position:Position,lumi:Pos
   if (stage==='arrival') return {target:lumi,icon:'speech',label:'Fale com a Lumi',cue:true};
   if (stage==='cell') return {target:{x:0,z:-5.6},icon:'bolt',label:'Pegue a célula',cue:true};
   if (stage==='return') return {target:lumi,icon:'speech',label:'Volte até a Lumi',cue:true};
+  function localTask(boss?:number):JourneyGuide|null {
+    const task=lairMissions.find(entry=>(boss===undefined?entry.region===regionAt(position.x,position.z):entry.boss===boss)&&
+      !progress.defeated.includes(entry.boss)&&!missionCleared(entry,progress.lairBeacons));
+    if (!task) return null;
+    const target=task.beacons.find(beacon=>!progress.lairBeacons.includes(beacon.id))!;
+    return {target,icon:task.icon,label:task.label,cue:true,steps:{
+      current:task.beacons.filter(beacon=>progress.lairBeacons.includes(beacon.id)).length,total:task.beacons.length,
+    }};
+  }
+  const regionalTask=localTask();
+  if (regionalTask) return regionalTask;
   if (quest.stage!=='done') {
     if (position.z>-288) return {target:nextTowerRoadPoint(position),icon:'clock',label:'Siga até a Torre do Tempo',cue:false};
     if (quest.stage==='collect') {
@@ -46,8 +58,10 @@ export function guideJourney(progress:JourneyProgress,position:Position,lumi:Pos
     if (progress.defeated.includes(FORTRESS_BOSS)) {
       return {target:position,icon:'trophy',label:'Fortaleza conquistada!',cue:false,direction:false};
     }
-    const next=nextRegionalBoss({defeated:progress.defeated,runwayLit:true,towerRepaired:true},position,progress.pin);
+    const next=nextRegionalBoss({defeated:progress.defeated,runwayLit:true,towerRepaired:true,lit:progress.lairBeacons},position,progress.pin);
     if (next<0) return null;
+    const task=localTask(next);
+    if (task) return task;
     const lair=lairs[next];
     const label=next===FORTRESS_BOSS?'Entre na Fortaleza':`Encontre o ${lair.boss}`;
     return {target:lair,icon:lair.icon,label,cue:true,
