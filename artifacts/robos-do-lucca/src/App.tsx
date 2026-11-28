@@ -1576,7 +1576,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     <canvas ref={overlayRef} style={{position:'absolute',inset:0,zIndex:2,pointerEvents:'none'}}/>
     {hud?.debugReport&&<output className="game-debug">{hud.debugReport}</output>}
     <div className="game-hud-dock">
-    <div className="game-hud-guide">
+    <div className="game-hud-guide" data-map={exploring&&!towerDialog&&!guideLine?true:undefined}>
     {plazaMode ? <div className="plaza-goal">
       <strong>{exploring?regionNames[regionAt(plazaHud.x,plazaHud.z)]:'Praça do Farol'}</strong>
       <div className="mission-guidance">

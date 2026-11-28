@@ -443,10 +443,11 @@ img {
 }
 
 .game-debug {
-  position:absolute; z-index:8; left:max(12px,env(safe-area-inset-left)); top:31%;
+  position:absolute; z-index:8; left:50%; bottom:max(8px, env(safe-area-inset-bottom)); transform:translateX(-50%);
   background:#071421e8; color:#bff8dc; border-radius:8px; padding:6px 9px;
   white-space:pre; font:12px/1.35 monospace; pointer-events:none;
 }
+@media (orientation:portrait) { .game-debug {bottom:220px;} }
 .progress-backdrop {
   position:fixed; inset:0; z-index:60; display:grid; place-items:center; padding:12px;
   background:#06141cd9; color:#edf7ff; font-family:system-ui,sans-serif;
@@ -608,6 +609,13 @@ img {
   pointer-events:none;
 }
 .game-hud-guide {display:grid; justify-items:start; gap:7px; min-width:0; max-width:min(244px,61%);}
+@media (orientation:landscape) {
+  .game-hud-guide[data-map] {
+    grid-template-columns:minmax(0, 244px) auto;
+    align-items:start;
+    max-width:min(350px, 62%);
+  }
+}
 .game-hud-utility {display:flex; align-items:center; gap:7px; flex:none;}
 .game-play-screen .game-backpack-trigger {
   display:grid; place-items:center; width:60px; height:60px; border-radius:16px;

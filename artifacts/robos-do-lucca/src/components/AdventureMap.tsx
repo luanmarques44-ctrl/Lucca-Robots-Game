@@ -34,7 +34,7 @@ function Chart({x,z,visited,pin,compact}:{x:number;z:number;visited:string[];pin
     {regionNames.map((name,id)=>{
       const pt = center(id), known = visited.includes(String(id));
       return <g key={name} transform={`translate(${pt.x-50} ${pt.y-50})`}>
-        <rect width="100" height="100" fill={known?colors[id]:'#314953'} stroke="#183644" strokeWidth="2"/>
+        <rect width="100" height="100" fill={known?colors[id]:'#314953'} fillOpacity={compact?(known ? .73 : .46):1} stroke="#183644" strokeWidth="2"/>
         {known ? <g fill="none" stroke={accents[id]} opacity=".32" strokeWidth="1.6">
           <path d="M-2 30Q15 29 17 18T37 0M0 40Q21 37 25 21T44 0M67 100Q69 84 80 82T100 63M78 100Q78 92 88 90T100 82"/>
         </g>: <rect width="100" height="100" fill={`url(#${pattern})`}/>}

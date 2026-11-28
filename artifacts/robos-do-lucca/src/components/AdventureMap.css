@@ -1,7 +1,7 @@
 .adventure-mini {
   pointer-events:auto;
-  width:64px; height:64px; border-radius:15px; overflow:hidden; padding:3px;
-  background:#113143; border:1px solid #83cfce; box-shadow:0 3px 8px #041c2555;
+  width:clamp(88px,25dvh,100px); height:auto; aspect-ratio:1; border-radius:16px; overflow:hidden; padding:3px;
+  background:#102d4159; border:1px solid #83cfcebd; box-shadow:0 2px 6px #041c2540;
   touch-action:manipulation; cursor:pointer;
 }
 .adventure-mini svg, .adventure-chart>svg {display:block; width:100%; height:100%; border-radius:inherit;}
@@ -32,4 +32,4 @@
 .adventure-back {background:#195950;}
 @media (orientation:portrait) { .adventure-chart {width:min(58vw,60dvh);} .adventure-atlas-inner {gap:4px;} }
 
-@media (max-height:345px) { .adventure-mini {width:48px;height:48px;} }
+@media (max-height:345px) { .adventure-mini {width:72px;} }
