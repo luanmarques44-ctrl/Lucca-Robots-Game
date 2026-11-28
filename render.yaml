@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: robos-do-lucca-salas
+    runtime: node
+    plan: free
+    branch: codex/cidade-central
+    numInstances: 1
+    buildCommand: npx --yes pnpm@11.25.0 install --frozen-lockfile --prod=false && node artifacts/api-server/build.mjs
+    startCommand: node artifacts/api-server/dist/index.mjs
+    healthCheckPath: /api/healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 24.22.3
+      - key: NODE_ENV
+        value: production
+      - key: WEB_ORIGIN
+        value: https://luanmarques44-ctrl.github.io

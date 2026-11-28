@@ -17,8 +17,9 @@ class RoomError extends Error {
 }
 
 async function request(data:Record<string,unknown>) {
+  const initialAction=data.action==='create'||data.action==='join';
   const response=await fetch(coopApi,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),
-    cache:'no-store',signal:AbortSignal.timeout(5000)});
+    cache:'no-store',signal:AbortSignal.timeout(initialAction?75000:5000)});
   const result=await response.json();
   if(!response.ok)throw new RoomError(result.error||'Não foi possível entrar na sala.',response.status);
   return result as {room?:Room;token?:string};

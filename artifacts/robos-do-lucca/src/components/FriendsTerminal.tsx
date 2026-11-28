@@ -69,6 +69,7 @@ export function FriendsTerminal({room,busy,error,onAction,onClose}:{
         <GameIcon name="play" size={25}/> Começar em dupla
       </button>}
     </>}
+    {busy&&!room&&!error&&<p role="status">Conectando ao servidor de salas…</p>}
     {error&&<p role="status" className="friends-error">{error}</p>}
     {room&&<button type="button" className="friends-leave" disabled={busy} onClick={()=>onAction('leave')}>
       <GameIcon name="exit" size={22}/> Sair da sala</button>}

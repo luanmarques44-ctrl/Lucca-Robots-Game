@@ -15,3 +15,7 @@ PORT=3000 NODE_ENV=production COOP_WEB_ROOT="$PWD/artifacts/robos-do-lucca/dist/
 ```
 
 A configuração acima serve o jogo e a API pelo mesmo domínio. Para manter o jogo no GitHub Pages, publique o servidor Node em um domínio HTTPS próprio e gere a versão do Pages com `BASE_PATH=/Lucca-Robots-Game/` e `VITE_COOP_API_URL=https://SEU-DOMINIO/api/coop`. O terminal aparece quando a versão tem um endpoint configurado.
+
+## Render e GitHub Pages
+
+O arquivo `render.yaml` define um serviço Node gratuito com uma instância e verificação em `/api/healthz`. No Render, crie um Blueprint para este repositório e selecione a branch `codex/cidade-central`. Mantenha o jogo no endereço atual do GitHub Pages para acessar o progresso que já está no celular. Depois que o serviço estiver no ar, a versão do Pages recebe o endereço HTTPS do Render em `VITE_COOP_API_URL`, incluindo `/api/coop`. O plano gratuito pode demorar mais para responder no primeiro acesso após ficar ocioso.
