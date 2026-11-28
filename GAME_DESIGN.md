@@ -46,3 +46,7 @@ O Distrito Vulcânico tem margens de basalto, lava em movimento e luzes turquesa
 Depois dos dois faróis, Brasa oferece uma pista falada para um baú opcional. O brilho âmbar marca o esconderijo quando o jogador se aproxima. As 60 moedas e a abertura do baú são salvas juntas.
 
 O Álbum de Descobertas abre pelo ícone de livro no mapa. Mostra regiões visitadas, portais, baús e o progresso das missões Luzes da Ponte, com Lia, e Cristais da Trilha, com Dora. Cada missão começa pela estrela na conversa e salva o progresso por item. O roteiro de gravação de Lumi, Tico e Brasa está em VOICE_RECORDING.md.
+
+O XP necessário sobe a cada nível. Patrulhas rendem mais na primeira vitória do que nas seguintes durante a sessão. Revanche rende moedas e menos XP que a primeira vitória, e objetivos de arena só pagam uma vez. A curva nova usa o XP e o nível já salvos. Chefões sinalizam o golpe perto do corpo com um anel laranja, alternam explosões e projéteis e ganham pressão na segunda fase. A Fortaleza mantém as quatro insígnias como requisito e oferece revanche a quem já a venceu.
+
+O Álbum também registra os 13 guias. Conversar com o mesmo guia de novo não aumenta a contagem. Perfis anteriores recuperam os encontros comprovados pelas missões já iniciadas.

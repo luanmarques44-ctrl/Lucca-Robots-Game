@@ -1,3 +1,4 @@
+import {sideQuests} from '../data/side-quests';
 import {beaconIds} from '../data/lair-missions';
 import { z } from 'zod';
 
@@ -20,8 +21,18 @@ const world = z.object({
   portRings:count.max(3).default(0),
   lairBeacons:z.array(z.enum(beaconIds)).max(beaconIds.length).default([]),
   lavaChestOpened:z.boolean().default(false),
+  guidesMet:z.array(z.string().min(1).max(64)).optional(),
   sideQuests:z.object({ponte:count.max(3),torre:count.max(3)}).default({ponte:0,torre:0}),
   tower:z.object({stage:z.enum(["offer","collect","turnIn","chest","done"]),gears:z.array(count.max(2)).max(3)}).default({stage:"offer",gears:[]}),
+}).transform(progress=>{
+  // Old profiles recorded quest steps, including steps that required speaking to a guide.
+  // Travelling past a guide or beating the local boss alone does not imply a conversation.
+  const confirmed = progress.guidesMet ?? [
+    ...(progress.stage!=='arrival'?['lumi']:[]),
+    ...(progress.tower.stage!=='offer'?['tico']:[]),
+    ...sideQuests.filter(task=>progress.sideQuests[task.id]>0).map(task=>task.guide.id),
+  ];
+  return {...progress,guidesMet:[...new Set(confirmed)]};
 });
 const spawn = () => ({x:0,y:0,z:14});
 const newWorld = (): z.infer<typeof world> => world.parse({scene:'plaza',stage:'arrival',plaza:spawn(),arena:spawn()});

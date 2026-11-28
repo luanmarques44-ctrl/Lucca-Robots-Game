@@ -1,6 +1,10 @@
 import {useEffect,useRef} from 'react';
 import {GameIcon,type IconName} from './GameIcon';
 import {regionNames} from './AdventureMap';
+import {trailGuides} from '../data/trail-guides-data';
+import {guideNames} from '../lib/regional-guide';
+import {lairs} from '../data/regional-lairs';
+import tower from '../data/tower-quest.json';
 import {sideQuests} from '../data/side-quests';
 import type {Profile} from '../lib/profile';
 import './DiscoveryAlbum.css';
@@ -19,12 +23,19 @@ export function DiscoveryAlbum({world,onClose}:{world:Profile['world'];onClose:(
       name:title,icon,found:world.sideQuests[id]===3,progress:Math.max(0,world.sideQuests[id]-1),
     })),
   ];
+  const guides:Discovery[] = [
+    {id:'lumi',name:'Lumi',icon:'bolt' as const},
+    {id:'tico',name:tower.npc,icon:'settings' as const},
+    ...lairs.map((lair,i)=>({id:'region-'+lair.region,name:guideNames[i],icon:lair.icon})),
+    ...trailGuides,
+  ].map(({id,name,icon})=>({name,icon,found:world.guidesMet.includes(id)}));
   const sections = [
     {title:'Tesouros e missões', entries:finds},
+    {title:'Guias que conheci', entries:guides},
     {title:'Regiões', entries:areas},
     {title:'Portais', entries:portals},
   ];
-  const all = [...areas,...portals,...finds];
+  const all = sections.flatMap(section=>section.entries);
   return <dialog className="discovery-album" ref={dialog} aria-label="Álbum de Descobertas"
     onCancel={e=>{e.preventDefault();onClose();}} onKeyDown={e=>e.stopPropagation()} onKeyUp={e=>e.stopPropagation()}>
     <header>

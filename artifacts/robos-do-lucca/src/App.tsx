@@ -30,7 +30,7 @@ import { loadProfile, saveProfile, qualities, type Profile, type Item, type Clas
 import { qualityNames, controlRenderer } from './lib/render-quality';
 import { ProgressSettings } from './components/ProgressSettings';
 import cityArtwork from './assets/IMG_4581_1780875254934.webp';
-import { combatDamage, patrolStats, regionalBossHealth, regionalBossHit, regionalBossReward } from './lib/combat-balance';
+import { combatDamage, experienceForLevel as expNeed, patrolExperience, patrolStats, regionalBossDamage, regionalBossHealth, regionalBossHit, regionalBossReward } from './lib/combat-balance';
 import { buildTrailGuides, trailGuides } from './lib/trail-guides';
 import {buildVolcanicCache,volcanicCachePoint,volcanicCacheReward} from './lib/volcanic-cache';
 import { GameIcon, type IconName } from './components/GameIcon';
@@ -56,7 +56,6 @@ const coinFormat = new Intl.NumberFormat('pt-BR');
 const BAG_CAPACITY = 24;
 type InventoryAction = { type:'equip'|'sell'; uid:string };
 type SessionPanel = 'pause' | 'settings' | 'inventory' | 'album' | null;
-const expNeed = (l: number) => Math.floor(55*Math.pow(l,1.45));
 
 const RARITIES=[
   {id:"comum",name:"Comum",color:0xcccccc,hex:"#cccccc",w:55,m:1},
@@ -350,7 +349,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     type Enemy = {
       g:THREE.Group; bodyMat:THREE.MeshPhongMaterial; parts:{legL:THREE.Object3D;legR:THREE.Object3D;armR:THREE.Object3D};
       home?:Patrol; windup:number; hp:number; maxHp:number; alive:boolean; lastAtk:number; flash:number;
-      wt:number; wa:number; animT:number; lunge:number; exp:number; zen:number; respawnAt:number; slowUntil:number;
+      wt:number; wa:number; animT:number; lunge:number; defeats:number; zen:number; respawnAt:number; slowUntil:number;
     };
     const enemies: Enemy[] = [];
     const patrols: Patrol[] = [
@@ -384,18 +383,20 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       scene.add(model);
       const hp=home ? patrolStats(G.level,!!home.guard).hp : 65;
       enemies.push({g:model,home,hp,maxHp:hp,alive:true,lastAtk:0,windup:0,flash:0,wt:0,wa:0,animT:0,
-        bodyMat:model.userData.bodyMat,parts:model.userData.parts,lunge:0,exp:home?.guard?44:28,zen:home?.guard?30:20,respawnAt:0,slowUntil:0});
+        bodyMat:model.userData.bodyMat,parts:model.userData.parts,lunge:0,defeats:0,zen:home?.guard?30:20,respawnAt:0,slowUntil:0});
     }
     if (!plaza) for(let i=0;i<8;i++) spawnEnemy();
     let boss: any=null;const bProj: any[]=[];let teleT=-1,teleX=0,teleZ=0;
     const arenaRing=new THREE.Mesh(new THREE.RingGeometry(14.4,15.2,64),GMAT(0xffcc33,{transparent:true,opacity:0.55,side:THREE.DoubleSide}));arenaRing.rotation.x=-Math.PI/2;arenaRing.position.y=0.06;arenaRing.visible=false;scene.add(arenaRing);
     const bossTele=new THREE.Mesh(new THREE.RingGeometry(2.6,3.2,32),GMAT(0xff3322,{transparent:true,opacity:0,side:THREE.DoubleSide}));bossTele.rotation.x=-Math.PI/2;bossTele.position.y=0.07;bossTele.visible=false;scene.add(bossTele);
+    const bossMelee=new THREE.Mesh(new THREE.RingGeometry(4.25,4.75,36),GMAT(0xffaa61,{transparent:true,opacity:.7,side:THREE.DoubleSide}));
+    bossMelee.rotation.x=-Math.PI/2;bossMelee.visible=false;scene.add(bossMelee);
     function summonBoss(idx:number,location:{x:number;z:number},rematch=false){
       const def=BOSSES[idx],bg=def.build();
       bg.position.set(location.x,0,location.z);scene.add(bg);
       arenaRing.position.set(location.x,0.06,location.z);arenaRing.visible=true;
       const hp=plaza?regionalBossHealth(def.hp,G.level,G.equipped.arma?.atk??0,rematch):def.hp+G.level*45;
-      boss={active:true,idx,location,rematch,g:bg,hp,maxHp:hp,phase:1,flash:0,atkTimer:2.1,lastMelee:clock.elapsedTime,
+      boss={active:true,idx,location,rematch,g:bg,hp,maxHp:hp,phase:1,flash:0,atkTimer:2.1,lastMelee:clock.elapsedTime,meleeAt:0,nextBlast:true,
         nextHit:0,phaseReady:0,headY:bg.userData.headY,accent:def.accent,accentHex:def.accentHex,ud:bg.userData};
       addF(location.x,bg.userData.headY+1.5,location.z,def.name,def.accentHex,true);
     }
@@ -414,9 +415,16 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         for(const material of Array.isArray(object.material)?object.material:[object.material])material.dispose();
       });
       while (bProj.length) removeProjectile(bProj.length-1);
-      arenaRing.visible=false;bossTele.visible=false;teleT=-1;boss=null;slowUntil=0;
+      arenaRing.visible=false;bossTele.visible=false;bossMelee.visible=false;teleT=-1;boss=null;slowUntil=0;
     }
-    function spawnBProj(b: any){const m=new THREE.Mesh(SP(0.42,8,8),GMAT(b.accent));m.position.set(b.g.position.x,b.headY*0.6,b.g.position.z);const dxp=player.position.x-b.g.position.x,dzp=player.position.z-b.g.position.z,dir=Math.atan2(dxp,dzp)+(Math.random()-0.5)*0.45,sp=11;scene.add(m);bProj.push({mesh:m,vx:Math.sin(dir)*sp,vz:Math.cos(dir)*sp,t:3});}
+    function spawnBProj(b: any, spread:number) {
+      const m=new THREE.Mesh(SP(.42,8,8),GMAT(b.accent));
+      m.position.set(b.g.position.x,1.15,b.g.position.z);
+      const direction=Math.atan2(player.position.x-b.g.position.x,player.position.z-b.g.position.z)+spread;
+      const speed=b.rematch?14:12;
+      scene.add(m);
+      bProj.push({mesh:m,vx:Math.sin(direction)*speed,vz:Math.cos(direction)*speed,t:3});
+    }
     function hitBoss(rawDamage:number) {
       if (!boss?.active) return;
       const now=clock.elapsedTime;
@@ -424,7 +432,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       const crit=Math.random()<.15;
       const damage=crit?Math.round(rawDamage*1.55):rawDamage;
       const previous=boss.hp;
-      const hit=regionalBossHit(previous,boss.maxHp,damage,boss.phase,boss.rematch);
+      const hit=regionalBossHit(previous,boss.maxHp,damage,boss.phase,boss.rematch,boss.idx);
       boss.hp=hit.hp;
       boss.nextHit=now+.16;
       boss.flash=1;
@@ -434,6 +442,9 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         boss.phase=2;
         boss.phaseReady=now+.9;
         boss.atkTimer=1.05;
+        boss.meleeAt=0;bossMelee.visible=false;
+        teleT=-1;bossTele.visible=false;
+        while (bProj.length) removeProjectile(bProj.length-1);
         addF(boss.g.position.x,boss.headY+1,boss.g.position.z,'FASE 2!',boss.accentHex,true);
         playGameSound('slam',.72);
       }
@@ -549,9 +560,36 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     const addF=(wx: number,wy: number,wz: number,txt: string,col: string,crit: boolean)=>{floaters.push({wx,wy,wz,born:clock.elapsedTime,text:txt,color:col,crit});if(floaters.length>28)floaters.shift();};
     const pFwd=()=>({x:Math.sin(player.rotation.y),z:Math.cos(player.rotation.y)});
     const curMission=()=>MISSION_LIST[G.missionIdx%MISSION_LIST.length];
-    const checkMission=()=>{const m=curMission();let done=false;if(m.type==='kill'&&G.kills>=m.target)done=true;if(m.type==='item'&&G.items>=m.target)done=true;if(m.type==='zone'&&G.visitedZones.has(m.target))done=true;if(m.type==='zen'&&G.zen>=m.target)done=true;if(done){G.exp+=m.rew.exp;G.zen+=m.rew.zen;addF(player.position.x,3.5,player.position.z,'MISSÃO! +'+m.rew.zen+' Zen','#ffcc33',true);G.completed.add('arena-'+(G.missionIdx%MISSION_LIST.length));G.missionIdx++;G.kills=0;G.items=0;}};
-    function hitEnemy(e: Enemy,dmg: number){const crit=Math.random()<0.15;if(crit)dmg=Math.round(dmg*1.8);e.hp-=dmg;e.flash=1;playGameSound('strike',.72);addF(e.g.position.x,e.g.position.y+2.9,e.g.position.z,String(dmg),crit?'#ffcc33':'#ffffff',crit);if(e.hp<=0){e.alive=false;e.g.visible=false;e.respawnAt=clock.elapsedTime+(e.home?35:3)+Math.random()*2;G.exp+=e.exp;G.zen+=e.zen;G.kills++;addF(e.g.position.x,e.g.position.y+3.1,e.g.position.z,'+'+e.exp+' XP','#33ff99',false);spawnLoot(e.g.position.x,e.g.position.z,G.level,!!e.home);checkMission();}}
-    function doBasic(){playGameSound('swing',.62,punchSide===1?.96:1.08);punchSide *= -1; punchAnimation = 0.22;const f=pFwd();for(const e of enemies){if(!activeEnemy(e)||Math.abs(player.position.y-e.g.position.y)>2.1)continue;const dx=e.g.position.x-player.position.x,dz=e.g.position.z-player.position.z,d=Math.hypot(dx,dz);if(d<3.1){const dot=(dx/d)*f.x+(dz/d)*f.z;if(dot>0.15||d<1.6){const at=G.atk+(G.equipped.arma?.atk||0);hitEnemy(e,Math.round(at*(0.88+Math.random()*0.3)));}}}if(boss&&boss.active){const dx=boss.g.position.x-player.position.x,dz=boss.g.position.z-player.position.z,d=Math.hypot(dx,dz);if(d<5){const at=G.atk+(G.equipped.arma?.atk||0);hitBoss(Math.round(at*(0.88+Math.random()*0.3)));}}}
+    function checkMission() {
+      const mission=curMission();
+      const done=mission.type==='kill'?G.kills>=mission.target:mission.type==='item'?G.items>=mission.target:
+        mission.type==='zone'?G.visitedZones.has(mission.target):G.zen>=mission.target;
+      if (!done) return;
+      const id='arena-'+(G.missionIdx%MISSION_LIST.length);
+      if (!G.completed.has(id)) {
+        G.exp+=Math.round(mission.rew.exp*.7);
+        G.zen+=mission.rew.zen;
+        addF(player.position.x,3.5,player.position.z,'MISSÃO! '+mission.rew.zen+' moedas','#ffcc33',true);
+        G.completed.add(id);
+      }
+      G.missionIdx++;G.kills=0;G.items=0;
+    }
+    function hitEnemy(e: Enemy,dmg:number) {
+      const crit=Math.random()<.15;
+      if (crit) dmg=Math.round(dmg*1.8);
+      e.hp-=dmg;e.flash=1;
+      playGameSound('strike',.72);
+      addF(e.g.position.x,e.g.position.y+2.9,e.g.position.z,String(dmg),crit?'#ffcc33':'#ffffff',crit);
+      if (e.hp>0) return;
+      e.alive=false;e.g.visible=false;e.respawnAt=clock.elapsedTime+(e.home?35:3)+Math.random()*2;
+      const xp=patrolExperience(!!e.home?.guard,e.defeats>0);
+      e.defeats++;
+      G.exp+=xp;G.zen+=e.zen;G.kills++;
+      addF(e.g.position.x,e.g.position.y+3.1,e.g.position.z,'+'+xp+' XP','#33ff99',false);
+      spawnLoot(e.g.position.x,e.g.position.z,G.level,!!e.home);
+      checkMission();
+    }
+    function doBasic(){playGameSound('swing',.62,punchSide===1?.96:1.08);punchSide *= -1; punchAnimation = 0.22;const f=pFwd();for(const e of enemies){if(!activeEnemy(e)||Math.abs(player.position.y-e.g.position.y)>2.1)continue;const dx=e.g.position.x-player.position.x,dz=e.g.position.z-player.position.z,d=Math.hypot(dx,dz);if(d<3.1){const dot=(dx/d)*f.x+(dz/d)*f.z;if(dot>0.15||d<1.6){const at=G.atk+(G.equipped.arma?.atk||0);hitEnemy(e,Math.round(at*(0.88+Math.random()*0.3)));}}}if(boss&&boss.active){const dx=boss.g.position.x-player.position.x,dz=boss.g.position.z-player.position.z,d=Math.hypot(dx,dz);if(d<5&&Math.abs(player.position.y-boss.g.position.y)<2.5){const at=G.atk+(G.equipped.arma?.atk||0);hitBoss(Math.round(at*(0.88+Math.random()*0.3)));}}}
     function activateShield(){
       if(cds.s1>0 || G.mp<hardheadShield.energy)return;
       G.mp-=hardheadShield.energy;
@@ -585,7 +623,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         dashVector.set(forward.x,forward.z);
       }
       let visualReach=attack.reach;
-      if(boss?.active&&inRange(boss.g.position)){
+      if(boss?.active&&Math.abs(pos.y-boss.g.position.y)<3.8&&inRange(boss.g.position)){
         if(attack.shape==='orb')visualReach=Math.hypot(boss.g.position.x-pos.x,boss.g.position.z-pos.z);
         if(attack.slow)slowUntil=clock.elapsedTime+attack.slow;
         hitBoss(damage);
@@ -764,7 +802,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       shieldSeconds=Math.max(0,shieldSeconds-dt);
       shieldImpact=Math.max(0,shieldImpact-dt*4.5);
       punchAnimation=Math.max(0,punchAnimation-dt);cds.s1=Math.max(0,cds.s1-dt);cds.s2=Math.max(0,cds.s2-dt);
-      G.mp=Math.min(G.maxMp,G.mp+G.maxMp*0.07*dt);G.hp=Math.min(G.maxHp,G.hp+G.maxHp*0.012*dt);
+      G.mp=Math.min(G.maxMp,G.mp+G.maxMp*0.07*dt);if(!boss?.active)G.hp=Math.min(G.maxHp,G.hp+G.maxHp*0.012*dt);
       if (plaza) {
         const near = Math.hypot(player.position.x - plaza.npc.x, player.position.z - plaza.npc.z) < 2.7;
         if (inp.interact && near && grounded && (plazaStage === 'arrival' || plazaStage === 'return')) talking = true;
@@ -1099,7 +1137,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       if(boss&&boss.active){const b=boss,ud=b.ud||{};const bossStep=now<slowUntil?dt*.24:dt;if(b.flash>0){b.flash=Math.max(0,b.flash-dt*4);}
         const dxp=player.position.x-b.g.position.x,dzp=player.position.z-b.g.position.z,dp=Math.hypot(dxp,dzp)||1;
         b.g.rotation.y=lerpA(b.g.rotation.y,Math.atan2(dxp,dzp),0.05);
-        const bspd=(b.phase===2?3.85:2.65);if(dp>4.5){b.g.position.x+=dxp/dp*bspd*bossStep;b.g.position.z+=dzp/dp*bspd*bossStep;}
+        const bspd=(b.phase===2?4.45:3.15)*(b.rematch?1.12:1);if(dp>3.85&&!b.meleeAt){b.g.position.x+=dxp/dp*bspd*bossStep;b.g.position.z+=dzp/dp*bspd*bossStep;}
         const lx=b.g.position.x-b.location.x,lz=b.g.position.z-b.location.z;
         const ar=Math.hypot(lx,lz);
         if(ar>13){b.g.position.x=b.location.x+lx*13/ar;b.g.position.z=b.location.z+lz*13/ar;}
@@ -1108,10 +1146,53 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         if(ud.clockHands){ud.clockHands[0].rotation.z-=dt*1.4;ud.clockHands[1].rotation.z-=dt*0.5;}
         if(ud.crown)ud.crown.rotation.y+=dt*1.0;
         if(ud.core)ud.core.scale.setScalar(1+Math.sin(now*6)*0.14);
-        if(dp<4.5&&now-b.lastMelee>(now<slowUntil?3.5:1.4)){b.lastMelee=now;const df=G.def+(G.equipped.armadura?.def||0);const dmg=combatDamage(20+b.idx*4+G.level*.85,df);receiveDamage(dmg);}
-        b.atkTimer-=bossStep;if(b.atkTimer<=0){b.atkTimer=(b.phase===2?1.5:2.3);if(Math.random()<0.5){teleX=player.position.x;teleZ=player.position.z;teleT=now;bossTele.position.set(teleX,0.07,teleZ);bossTele.visible=true;}else{const shots=b.phase===2?3:1;for(let s=0;s<shots;s++)spawnBProj(b);}}}
-      if(teleT>=0){const t=(now-teleT)/0.8;(bossTele.material as THREE.MeshBasicMaterial).opacity=0.38+0.30*(0.5+0.5*Math.sin(t*Math.PI*4));if(t>=1){bossTele.visible=false;teleT=-1;const pd=Math.hypot(player.position.x-teleX,player.position.z-teleZ);if(pd<3.4){const df=G.def+(G.equipped.armadura?.def||0),bi=boss?boss.idx:0,dmg=combatDamage(34+bi*7+G.level*1.35,df);if (player.position.y<1.55) receiveDamage(dmg);}ring.position.set(teleX,0.1,teleZ);ring.visible=true;ringT=now;}}
-      for(let i=bProj.length-1;i>=0;i--){const p=bProj[i];p.mesh.position.x+=p.vx*dt;p.mesh.position.z+=p.vz*dt;p.t-=dt;const pdd=Math.hypot(player.position.x-p.mesh.position.x,player.position.z-p.mesh.position.z);if(pdd<1.5){const df=G.def+(G.equipped.armadura?.def||0),bi=boss?boss.idx:0,dmg=combatDamage(21+bi*5+G.level,df);receiveDamage(dmg);removeProjectile(i);}else if(p.t<=0){removeProjectile(i);}}
+        if (now>=b.phaseReady && !bossTele.visible) {
+          if (b.meleeAt && now>=b.meleeAt) {
+            bossMelee.visible=false;
+            b.meleeAt=0;b.lastMelee=now;
+            if (dp<4.75 && player.position.y-b.g.position.y<1.35) {
+              receiveDamage(regionalBossDamage('melee',b.idx,b.phase,b.rematch,G.level,G.maxHp,G.def+(G.equipped.armadura?.def||0)));
+            }
+          } else if (!b.meleeAt && dp<4.5 && now-b.lastMelee>(b.phase===2?1.8:2.4)) {
+            b.meleeAt=now+.68;
+            bossMelee.position.set(b.g.position.x,.075,b.g.position.z);
+            bossMelee.visible=true;
+          }
+          b.atkTimer-=bossStep;
+          if (b.atkTimer<=0 && !b.meleeAt) {
+            b.atkTimer=(b.phase===2?2.05:2.9)*(b.rematch?.86:1);
+            if (b.nextBlast) {
+              teleX=player.position.x;teleZ=player.position.z;teleT=now;
+              bossTele.position.set(teleX,.07,teleZ);bossTele.visible=true;
+            } else {
+              spawnBProj(b,0);
+              if (b.phase===2) {spawnBProj(b,-.26);spawnBProj(b,.26);}
+            }
+            b.nextBlast=!b.nextBlast;
+          }
+        }
+      }
+      if (teleT>=0 && boss?.active) {
+        const t=(now-teleT)/.8;
+        (bossTele.material as THREE.MeshBasicMaterial).opacity=.38+.30*(.5+.5*Math.sin(t*Math.PI*4));
+        if (t>=1) {
+          bossTele.visible=false;teleT=-1;
+          if (Math.hypot(player.position.x-teleX,player.position.z-teleZ)<3.4 && player.position.y<1.55) {
+            receiveDamage(regionalBossDamage('blast',boss.idx,boss.phase,boss.rematch,G.level,G.maxHp,G.def+(G.equipped.armadura?.def||0)));
+          }
+          ring.position.set(teleX,.1,teleZ);ring.visible=true;ringT=now;
+        }
+      }
+      for (let i=bProj.length-1;i>=0;i--) {
+        const p=bProj[i];
+        p.mesh.position.x+=p.vx*dt;p.mesh.position.z+=p.vz*dt;p.t-=dt;
+        const hit=Math.abs(player.position.y+.8-p.mesh.position.y)<1.1 &&
+          Math.hypot(player.position.x-p.mesh.position.x,player.position.z-p.mesh.position.z)<1.3;
+        if (hit && boss?.active) {
+          receiveDamage(regionalBossDamage('projectile',boss.idx,boss.phase,boss.rematch,G.level,G.maxHp,G.def+(G.equipped.armadura?.def||0)));
+        }
+        if (hit || p.t<=0) removeProjectile(i);
+      }
       for(let i=lootDrops.length-1;i>=0;i--){const ld=lootDrops[i];ld.bobT+=dt*2;ld.mesh.position.y=walkingHeight(ld.x,ld.z)+0.55+Math.sin(ld.bobT)*0.15;ld.mesh.rotation.y+=dt*1.4;const pd=Math.hypot(player.position.x-ld.x,player.position.z-ld.z);if (pd < 1.8 && Math.abs(player.position.y-ld.mesh.position.y)<2 && G.inventory.length < BAG_CAPACITY) {
         removeLoot(ld);
         lootDrops.splice(i,1);
@@ -1595,8 +1676,16 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   const exploring = plazaHud?.stage==='lit' && !celebrating;
   const {portals,pin,tower}=profile.world;
   const towerLine=tower.stage==='offer'?quest.offer:tower.stage==='turnIn'||tower.stage==='chest'?quest.turnIn:tower.stage==='done'?quest.done:quest.collect;
+  function meetGuide(id:string) {
+    const current=progress.current;
+    if (current.world.guidesMet.includes(id)) return;
+    const next={...current,world:{...current.world,guidesMet:[...current.world.guidesMet,id]}};
+    progress.current=next;
+    onProgress(next);
+  }
   function openTowerDialog() {
     Object.assign(inputRef.current,{readingTower:true,mx:0,my:0,lookDX:0,lookDY:0,jump:0,keys:{}});
+    meetGuide('tico');
     setTowerDialog(true);
     speakGuide(towerLine);
   }
@@ -1664,6 +1753,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
         const task=sideQuests.find(quest=>quest.guide===resident);
         const step=task?profile.world.sideQuests[task.id]:0;
         const line=task&&(step===3?task.complete:task.request)||resident.line;
+        meetGuide(resident.id);
         setGuideLine({name:resident.name,line,icon:task?.icon??resident.icon,sideQuest:step===0?task?.id:undefined});
         speakGuide(line);
       }}><GameIcon name="speech" size={22}/> Falar com {resident.name}</button>}
@@ -1706,6 +1796,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
         Object.assign(inputRef.current,{readingTower:true,keys:{},mx:0,my:0,jump:0});
         const hasCacheHint=id===0 && !profile.world.lavaChestOpened &&
           volcanicCacheUnlocked(profile.world.lairBeacons,profile.bossProgress.regional);
+        meetGuide('region-'+lairs[id].region);
         setGuideLine({name:guide.name,line,icon,hasCacheHint});speakGuide(line);
       }}><GameIcon name="speech" size={22}/> Conversar</button>}
     {guideLine&&<GuideDialogue {...guideLine} action="Continuar" onContinue={()=>{
@@ -1729,7 +1820,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
         setTowerDialog(false);
       }}/>}
     {plazaHud?.canTalk&&!plazaHud.talking&&!panel&&!guideLine&&(plazaHud.stage==='arrival'||plazaHud.stage==='return')&&
-      <button className="plaza-talk" onClick={()=>{inputRef.current.mx=0;inputRef.current.my=0;inputRef.current.interact=true;speakGuide(dialogue);}}><GameIcon name="speech" size={22}/> Conversar</button>}
+      <button className="plaza-talk" onClick={()=>{inputRef.current.mx=0;inputRef.current.my=0;inputRef.current.interact=true;meetGuide('lumi');speakGuide(dialogue);}}><GameIcon name="speech" size={22}/> Conversar</button>}
     {plazaHud?.talking&&<GuideDialogue name="Lumi" line={dialogue}
       icon={plazaHud.stage==='arrival'?(clsId==='ostronauti'?'rocket':'up'):'bolt'}
       action={plazaHud.stage==='arrival'?'Vamos lá':'Acender farol'}
