@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import quest from '../data/tower-quest.json';
+import {batchRigidPieces} from './static-meshes';
 
 export type TowerStage = 'offer' | 'collect' | 'turnIn' | 'chest' | 'done';
 export type TowerProgress = { stage: TowerStage; gears: number[] };
@@ -42,6 +43,7 @@ export function buildTowerQuest() {
     place(guide,box,shell,x,0.17,0.1,0.30,0.28,0.52);
     place(guide,sphere,eyes,x,1.68,0.467,0.095,0.12,0.04);
   }
+  batchRigidPieces(guide,guide.children.filter((part):part is THREE.Mesh=>part instanceof THREE.Mesh));
   const signal=place(guide,new THREE.OctahedronGeometry(1),light,0,2.48,0,0.2,0.31,0.2);
 
   const chest=new THREE.Group(), lid=new THREE.Group();

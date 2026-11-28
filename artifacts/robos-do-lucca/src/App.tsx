@@ -1,3 +1,6 @@
+import {DiscoveryAlbum} from './components/DiscoveryAlbum';
+import {sideQuests,type SideQuestId} from './data/side-quests';
+import {buildSideQuestMarkers} from './lib/side-quest-markers';
 import { robotPortraitUrl } from './data/robot-portraits';
 import {buildContactShadow,finishRobot} from './lib/robots/finish';
 import {actions,inPowerRange,launchSpeed} from './data/robot-actions';
@@ -52,7 +55,7 @@ const CLASSES = {
 const coinFormat = new Intl.NumberFormat('pt-BR');
 const BAG_CAPACITY = 24;
 type InventoryAction = { type:'equip'|'sell'; uid:string };
-type SessionPanel = 'pause' | 'settings' | 'inventory' | null;
+type SessionPanel = 'pause' | 'settings' | 'inventory' | 'album' | null;
 const expNeed = (l: number) => Math.floor(55*Math.pow(l,1.45));
 
 const RARITIES=[
@@ -286,6 +289,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     let tower=saved.world.tower;
     let portRings=saved.world.portRings, lairBeacons=saved.world.lairBeacons;
     let lavaChestOpened=saved.world.lavaChestOpened;
+    let sideProgress=saved.world.sideQuests;
     const portScene=adventure?buildPortQuest():null;
     if(portScene)scene.add(portScene.root);
     const lastPortPosition=new THREE.Vector3();
@@ -304,6 +308,8 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     const lava = plaza ? buildVolcanicLake() : null;
     if (lava) scene.add(lava.root);
     const walkingHeight=(x:number,z:number)=>Math.max(adventure?.floor(x,z)??0,bridgeFloor(x,z),lavaBridgeFloor(x,z));
+    const sideMarkers=plaza?buildSideQuestMarkers(walkingHeight):null;
+    if (sideMarkers) scene.add(sideMarkers.root);
     const volcanicCache=plaza?buildVolcanicCache(walkingHeight):null;
     if (volcanicCache) scene.add(volcanicCache.root);
     const regionalBeacons=plaza?buildLairBeacons(walkingHeight):null;
@@ -519,7 +525,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       }
       const m = last.missions;
       const zone = plaza ? last.currentZone : G.zoneId;
-      if (last.world.lavaChestOpened === lavaChestOpened && last.world.lairBeacons === lairBeacons && last.world.portRings === portRings && last.world.tower === tower && last.world.explored === explored && last.world.portals === portals && last.world.pin === pin && last.world.returned === returned && last.world.scene === sceneKey && last.world.stage === plazaStage && last.world[sceneKey] === point &&
+      if (last.world.sideQuests === sideProgress && last.world.lavaChestOpened === lavaChestOpened && last.world.lairBeacons === lairBeacons && last.world.portRings === portRings && last.world.tower === tower && last.world.explored === explored && last.world.portals === portals && last.world.pin === pin && last.world.returned === returned && last.world.scene === sceneKey && last.world.stage === plazaStage && last.world[sceneKey] === point &&
           m.kills === G.kills && m.items === G.items && m.currentIdx === G.missionIdx && m.visited.length === G.visitedZones.size &&
           last.currentZone === zone && G.level === last.level && G.exp === last.xp && G.zen === last.coins &&
           G.inventory === last.inventory && G.equipped.arma === last.equipped.arma &&
@@ -527,7 +533,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       const run: SavedRun = {
         level:G.level, xp:G.exp, coins:G.zen, inventory:G.inventory, equipped:{...G.equipped},
         bossProgress:{defeatedIdx,regional},currentZone:zone, missions:{...m,completed:[...G.completed],currentIdx:G.missionIdx,kills:G.kills,items:G.items,visited:[...G.visitedZones]},
-        world:{...last.world,lavaChestOpened,lairBeacons,portRings,tower,explored,portals,pin,returned,scene:sceneKey,stage:plazaStage,[sceneKey]:point},
+        world:{...last.world,sideQuests:sideProgress,lavaChestOpened,lairBeacons,portRings,tower,explored,portals,pin,returned,scene:sceneKey,stage:plazaStage,[sceneKey]:point},
       };
       progress.current = run;
       onProgress(run);
@@ -595,10 +601,14 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     }
 
     const octx=overlayRef.current!.getContext('2d')!;
-    const dpr=Math.min(window.devicePixelRatio,2);
+    const dpr=Math.min(window.devicePixelRatio,window.matchMedia('(pointer: coarse)').matches?1:2);
     const sizeOverlay=()=>{const o=overlayRef.current!;o.width=sizeRef.current.w*dpr;o.height=sizeRef.current.h*dpr;o.style.width=sizeRef.current.w+'px';o.style.height=sizeRef.current.h+'px';octx.setTransform(dpr,0,0,dpr,0,0);};
     sizeOverlay();
+    let overlayPainted=false;
     function drawOverlay(now: number){
+      const hasContent=!plaza || !!boss?.active || floaters.length>0 || enemies.some(activeEnemy);
+      if (!hasContent && !overlayPainted) return;
+      overlayPainted=hasContent;
       const Wp=sizeRef.current.w,Hp=sizeRef.current.h;octx.clearRect(0,0,Wp,Hp);
       for(const e of enemies){if(!activeEnemy(e))continue;tmp.set(e.g.position.x,e.g.position.y+3.1,e.g.position.z).project(camera);if(tmp.z>1)continue;const dpx=Math.hypot(e.g.position.x-player.position.x,e.g.position.z-player.position.z);if(dpx>44)continue;const sx=(tmp.x*.5+.5)*Wp,sy=(-tmp.y*.5+.5)*Hp,bw=44,pct=Math.max(0,e.hp/e.maxHp);octx.fillStyle='rgba(0,0,0,0.55)';octx.fillRect(sx-bw/2-1,sy-4,bw+2,7);octx.fillStyle='#ff4444';octx.fillRect(sx-bw/2,sy-3,bw*pct,5);}
       octx.textAlign='center';octx.textBaseline='middle';
@@ -689,6 +699,14 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         }
       }
       inp.towerAction=null;
+      if (inp.startSideQuest && exploring && grounded && !boss) {
+        const task=sideQuests.find(quest=>quest.id===inp.startSideQuest);
+        if (task && sideProgress[task.id]===0 && near(task.guide,2.7)) {
+          sideProgress={...sideProgress,[task.id]:1};
+          checkpoint();
+        }
+      }
+      inp.startSideQuest=null;
       const cacheAvailable=exploring && volcanicCacheUnlocked(lairBeacons,regional);
       if (inp.openVolcanicCache && cacheAvailable && !lavaChestOpened && !boss && grounded && near(volcanicCachePoint,2)) {
         lavaChestOpened=true;
@@ -937,6 +955,26 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
             else if (task.boss===0) speakGuide('Primeiro farol aceso! Siga as luzes azuis da ponte até o outro.');
           }
         }
+        if (exploring && grounded && !fellIntoLava && !boss) {
+          for (const task of sideQuests) {
+            const step=sideProgress[task.id];
+            const point=task.points[step-1];
+            if (!point || !near(point,1.45)) continue;
+            const complete=step===task.points.length;
+            sideProgress={...sideProgress,[task.id]:step+1};
+            if (complete) {
+              G.zen+=task.reward;
+              playGameSound('success');
+              addF(point.x,player.position.y+2.4,point.z,task.reward+' moedas','#ffdf8f',true);
+              speakGuide(task.complete);
+            } else {
+              playGameSound('collect');
+              addF(point.x,player.position.y+2.4,point.z,step+'/'+task.points.length,'#ffdf8f',false);
+            }
+            checkpoint();
+          }
+        }
+        sideMarkers?.update(sideProgress,now,player.position.x,player.position.z);
         regionalBeacons?.update(player.position.x,player.position.z,lairBeacons,exploring,now);
         if(exploring && tower.stage==='collect'){
           const gear=quest.gears.findIndex((point,i)=>!tower.gears.includes(i)&&near(point,1.4));
@@ -1149,8 +1187,17 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         addF(player.position.x,3.2,player.position.z,'Nível '+G.level,'#ffcc33',true);
       }
       if (trail) nearbyResident=trail.update(player.position.x,player.position.y,player.position.z,exploring,now);
+      const activeSide=sideQuests.find(task=>{
+        const point=task.points[sideProgress[task.id]-1];
+        return point && Math.hypot(player.position.x-point.x,player.position.z-point.z)<36;
+      });
+      const sideGuide:JourneyGuide|undefined=activeSide && {
+        target:activeSide.points[sideProgress[activeSide.id]-1],
+        icon:activeSide.icon,label:activeSide.title,cue:true,
+        steps:{current:sideProgress[activeSide.id]-1,total:activeSide.points.length},
+      };
       const guide=plaza&&!celebrating&&!boss?.active
-        ? guideJourney({stage:plazaStage,tower,portRings,pin,lairBeacons,defeated:regional},player.position,plaza.npc)
+        ? sideGuide ?? guideJourney({stage:plazaStage,tower,portRings,pin,lairBeacons,defeated:regional},player.position,plaza.npc)
         : null;
       if (objectiveHalo) {
         objectiveHalo.visible=!!(guide?.cue && !talking &&
@@ -1437,13 +1484,16 @@ function speakGuide(line: string) {
   window.speechSynthesis.speak(speech);
 }
 
-function GuideDialogue({name,line,icon,action,onContinue,onHint}: {
-  name:string; line:string; icon:IconName; action:string; onContinue:()=>void; onHint?:()=>void;
+function GuideDialogue({name,line,icon,action,onContinue,onHint,onMission}: {
+  name:string; line:string; icon:IconName; action:string; onContinue:()=>void; onHint?:()=>void; onMission?:()=>void;
 }) {
   return <section className="plaza-dialogue guide-dialogue" role="dialog" aria-label={`Conversa com ${name}`}>
     <span className="guide-dialogue-icon"><GameIcon name={icon} size={30}/></span>
     <div className="guide-dialogue-copy"><strong>{name}</strong><p>{line}</p></div>
     <div className="guide-dialogue-actions">
+      {onMission&&<button type="button" className="game-toolbar-button guide-cache-hint" aria-label="Aceitar missão extra" onClick={onMission}>
+        <GameIcon name="star" size={26}/>
+      </button>}
       {onHint&&<button type="button" className="game-toolbar-button guide-cache-hint" aria-label="Pista do baú" onClick={onHint}>
         <GameIcon name="chest" size={26}/>
       </button>}
@@ -1495,7 +1545,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     xp: profile.xp, coins: profile.coins, bossProgress: profile.bossProgress,
     missions:profile.missions, world:profile.world, currentZone:profile.currentZone,
   });
-  const inputRef=useRef({sprint:false,panel:null as SessionPanel,readingTower:false,towerAction:null as "guide"|"chest"|null,mapOpen:false,travel:false,pinRequest:null as number|null,cancelGlide:false,mx:0,my:0,lookDX:0,lookDY:0,looking:false,dismissedCelebration:profile.world.stage==="lit",jump:0,interact:false,continueDialogue:false,openVolcanicCache:false,punches:0,skill1:false,skill2:false,inventoryActions:[] as InventoryAction[],rematch:false,summonBoss:false,keys:{} as Record<string,boolean>});
+  const inputRef=useRef({sprint:false,panel:null as SessionPanel,readingTower:false,towerAction:null as "guide"|"chest"|null,mapOpen:false,travel:false,pinRequest:null as number|null,cancelGlide:false,mx:0,my:0,lookDX:0,lookDY:0,looking:false,dismissedCelebration:profile.world.stage==="lit",jump:0,interact:false,continueDialogue:false,openVolcanicCache:false,startSideQuest:null as SideQuestId|null,punches:0,skill1:false,skill2:false,inventoryActions:[] as InventoryAction[],rematch:false,summonBoss:false,keys:{} as Record<string,boolean>});
   const hudRef=useRef<any>(null),sizeRef=useRef({w:360,h:640}),overlayRef=useRef<HTMLCanvasElement>(null);
   const[hud,setHud]=useState<any>(null);
   const[panel,setPanel]=useState<SessionPanel>(null);
@@ -1507,7 +1557,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   const [celebrationDismissed, setCelebrationDismissed] = useState(profile.world.stage==="lit");
   const [mapOpen,setMapOpen]=useState(false);
   const [towerDialog,setTowerDialog]=useState(false);
-  const [guideLine,setGuideLine]=useState<{name:string;line:string;icon:IconName;hasCacheHint?:boolean}|null>(null);
+  const [guideLine,setGuideLine]=useState<{name:string;line:string;icon:IconName;hasCacheHint?:boolean;sideQuest?:SideQuestId}|null>(null);
   const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; x:number;z:number;regionalGuide:number;resident:number;rematch:number;nearPortal:number;nearGuide:boolean;nearChest:boolean;nearVolcanicCache:boolean;airborne:boolean;airSpent:boolean;guide:JourneyGuide|null;guideHeading:ReturnType<typeof getGuideHeading>|null; talking: boolean; canTalk: boolean } | undefined : undefined;
   function changePanel(open:SessionPanel) {
     const input=inputRef.current;
@@ -1593,6 +1643,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
       </div>}
     </div> : <HUD hud={hud} clsId={clsId}/>}
     {exploring&&!towerDialog&&!guideLine&&<AdventureMap x={plazaHud.x} z={plazaHud.z} visited={profile.world.explored} pin={pin} open={mapOpen}
+      onAlbum={()=>{inputRef.current.mapOpen=false;setMapOpen(false);changePanel('album');}}
       onPin={id=>{inputRef.current.pinRequest=id;}} onOpen={value=>{Object.assign(inputRef.current,{mapOpen:value,keys:{},mx:0,my:0,lookDX:0,lookDY:0,jump:0});setMapOpen(value);}}/>}
     </div>
     <div className="game-hud-utility">
@@ -1610,7 +1661,11 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     {showResident&&!mapOpen&&!panel&&!guideLine&&!towerDialog&&!celebrating&&
       <button type="button" className="plaza-talk" onClick={()=>{
         Object.assign(inputRef.current,{readingTower:true,keys:{},mx:0,my:0,jump:0});
-        setGuideLine(resident);speakGuide(resident.line);
+        const task=sideQuests.find(quest=>quest.guide===resident);
+        const step=task?profile.world.sideQuests[task.id]:0;
+        const line=task&&(step===3?task.complete:task.request)||resident.line;
+        setGuideLine({name:resident.name,line,icon:task?.icon??resident.icon,sideQuest:step===0?task?.id:undefined});
+        speakGuide(line);
       }}><GameIcon name="speech" size={22}/> Falar com {resident.name}</button>}
     {rematchId<0&&canTravel&&!towerDialog&&!mapOpen&&!panel&&!guideLine&&!plazaHud.nearGuide&&!canOpenTowerChest&&plazaHud.regionalGuide<0&&<button className="plaza-talk" onClick={()=>{inputRef.current.travel=true;speakGuide('Vamos para '+regionNames[dest]);}}><GameIcon name="orbit"/> {regionNames[dest]}</button>}
     {!mapOpen&&!panel&&!guideLine&&!towerDialog&&!plazaHud?.talking&&!celebrating&&<Controls inputRef={inputRef} hud={hud} clsId={clsId} plazaMode={plazaMode} exploring={exploring}/>}
@@ -1656,7 +1711,12 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     {guideLine&&<GuideDialogue {...guideLine} action="Continuar" onContinue={()=>{
       inputRef.current.readingTower=false;
       setGuideLine(null);
-    }} onHint={guideLine.hasCacheHint?()=>{
+    }} onMission={guideLine.sideQuest?()=>{
+      inputRef.current.startSideQuest=guideLine.sideQuest??null;
+      inputRef.current.readingTower=false;
+      setGuideLine(null);
+      if(canNarrate()) window.speechSynthesis.cancel();
+    }:undefined} onHint={guideLine.hasCacheHint?()=>{
       const line='Vi um baú do outro lado da ponte. Procure o brilho dourado entre as pedras escuras!';
       setGuideLine({name:guideLine.name,line,icon:'chest'});
       speakGuide(line);
@@ -1689,6 +1749,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     </section>}
     {panel==='inventory'&&<InventoryPanel profile={profile}
       onAction={action=>inputRef.current.inventoryActions.push(action)} onClose={()=>changePanel(null)}/>}
+    {panel==='album'&&<DiscoveryAlbum world={profile.world} onClose={()=>changePanel(null)}/>}
     {(panel==='pause'||panel==='settings')&&<SessionDialog mode={panel} quality={quality} effectsEnabled={effectsEnabled}
       onQuality={onQuality} onResume={()=>changePanel(null)} onExit={onBack} onSound={()=>{
         const enabled=toggleSoundEffects();

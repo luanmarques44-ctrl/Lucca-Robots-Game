@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import './AdventureMap.css';
+import {GameIcon} from './GameIcon';
 
 export const regionNames = [
   'Noroeste', 'Torre do Tempo', 'Fortaleza', 'Território Selvagem',
@@ -23,7 +24,7 @@ const landmarks = [
 function center(id:number) {return {x:id%3*100+50,y:Math.floor(id/3)*100+50};}
 function mapCoord(world:number) {return Math.max(3,Math.min(297,(world+450)/3));}
 
-interface MapProps { x:number; z:number; visited:string[]; pin:number; onPin:(id:number)=>void; open:boolean; onOpen:(value:boolean)=>void }
+interface MapProps { x:number; z:number; visited:string[]; pin:number; onPin:(id:number)=>void; open:boolean; onAlbum:()=>void; onOpen:(value:boolean)=>void }
 
 function Chart({x,z,visited,pin,compact}:{x:number;z:number;visited:string[];pin:number;compact:boolean}) {
   const pattern = useId();
@@ -56,7 +57,7 @@ function Chart({x,z,visited,pin,compact}:{x:number;z:number;visited:string[];pin
   </svg>;
 }
 
-export function AdventureMap({x,z,visited,pin,onPin,open,onOpen}:MapProps) {
+export function AdventureMap({x,z,visited,pin,onPin,open,onOpen,onAlbum}:MapProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const mapButton = useRef<HTMLButtonElement>(null);
   const current = Math.min(8,Math.floor(mapCoord(x)/100)+3*Math.floor(mapCoord(z)/100));
@@ -83,7 +84,9 @@ export function AdventureMap({x,z,visited,pin,onPin,open,onOpen}:MapProps) {
           <h2>Mapa</h2>
           <p><i className="adventure-player-dot"/> {regionNames[current]}</p>
           <div className="adventure-destination" aria-live="polite"><small>Destino</small><svg viewBox="0 0 26 26" aria-hidden="true">{landmarks[target]}</svg><strong>{regionNames[target]}</strong></div>
-          <button className="adventure-back" onClick={()=>onOpen(false)}>Voltar ao jogo</button>
+          <button type="button" className="adventure-back adventure-album-trigger" onClick={onAlbum}
+            aria-label="Abrir álbum de descobertas"><GameIcon name="album" size={28}/></button>
+          <button className="adventure-back adventure-return" onClick={()=>onOpen(false)}>Voltar ao jogo</button>
         </section>
       </div>}
     </dialog>
