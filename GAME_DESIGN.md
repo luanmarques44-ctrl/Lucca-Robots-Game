@@ -32,3 +32,5 @@ Marfim quente e latão desenham a margem das ilhas e as pontes. A água turquesa
 ## Depois do Porto Espacial
 
 Acender os três anéis indica o Rei dos Raios. A batalha acontece ao chegar ao local marcado. As quatro insígnias regionais abrem a Fortaleza. Depois de cada vitória, a seta mostra onde seguir, e as marcas na missão indicam quantas insígnias foram obtidas. O jogo guarda as vitórias e recompensa cada chefe uma vez.
+
+Os moradores do caminho oferecem avisos curtos com indicação por ícone. Patrulhas mais fortes incluem guardas pesados que sinalizam o ataque. Voltar ao círculo de um chefe vencido permite iniciar uma revanche mais forte. A revanche rende moedas e XP.

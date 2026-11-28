@@ -18,6 +18,10 @@ export function regionalEncounter(x:number,z:number,progress:BossProgress){
     Math.hypot(x-site.x,z-site.z)<encounterRadius);
 }
 
+export function regionalRematchAt(x:number,z:number,defeated:readonly number[]) {
+  return lairs.findIndex((site,id)=>defeated.includes(id)&&Math.hypot(x-site.x,z-site.z)<10);
+}
+
 export function buildLairMarkers(){
   const root=new THREE.Group(), gem=new THREE.OctahedronGeometry(1);
   const base=new THREE.RingGeometry(8.8,9.15,38);
@@ -45,7 +49,9 @@ export function buildLairMarkers(){
     markers.forEach(({group,guide,robot,ring,sign},id)=>{
       group.visible=!!progress&&Math.hypot(x-lairs[id].x,z-lairs[id].z)<185;
       if (group.visible && progress) {
-        ring.visible=sign.visible=bossAvailable(id,progress);
+        const available=bossAvailable(id,progress);
+        ring.visible=available||progress.defeated.includes(id);
+        sign.visible=available;
         robot.animate(x-guide.x,z-guide.z,time);
       }
     });

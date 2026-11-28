@@ -323,6 +323,17 @@ export function buildAdventureWorld() {
           body(cx,cz,0.49,y,y+3.6);
         }
       }
+      // Group low plants outside the gold road markers and leave a clear route past every bend.
+      for (const z of id===4?[-55,-78,-108,-135]:[-166,-187,-214,-240,-266]) {
+        for (const side of [-1,1]) {
+          const x=towerRoadX(z)+side*(6+(Math.abs(z)%5)*.4);
+          for (let i=0;i<4;i++) {
+            const px=x+side*i*.72, pz=z+Math.sin(i*2.4+z)*1.8, y=floor(px,pz);
+            p.add('leaf',i%2?0x679e60:0x488575,px,y+.44,pz,.62+i*.08,.45,.67,0,z+i,0);
+            if (i%2===0) p.add('leaf',0xf3bf8f,px,y+.79,pz,.18,.16,.18,0,i,0);
+          }
+        }
+      }
       if(id===4) {
         observatory(-21,-59,5.6,9,blue);
         observatory(-36,-76,8.2,15,0x4d98ad);

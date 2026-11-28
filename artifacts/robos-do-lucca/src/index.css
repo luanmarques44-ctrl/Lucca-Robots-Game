@@ -635,3 +635,5 @@ img {
   display:flex; width:100%; margin-top:10px; min-height:54px;
   color:#e6fff1; border-color:#8ae4b5; background:#1c684f;
 }
+
+.rematch-button {color:#ffedbf;border-color:#ffe18b;background:#594029;}

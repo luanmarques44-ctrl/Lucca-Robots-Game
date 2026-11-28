@@ -5,7 +5,7 @@ import {buildActionEffects} from './lib/robots/action-effects';
 import { robotModels } from './lib/robots';
 import { hardheadDamage, hardheadShield } from './lib/cabeca-dura';
 import { playGameSound, playPowerSound, soundEffectsEnabled, toggleSoundEffects, unlockGameAudio } from './lib/game-audio';
-import {buildLairMarkers,regionalGuides,regionalEncounter,retreatRadius} from './lib/regional-bosses';
+import {buildLairMarkers,regionalGuides,regionalEncounter,regionalRematchAt,retreatRadius} from './lib/regional-bosses';
 import port from './data/port-quest.json';
 import { FORTRESS_BOSS, PORT_BOSS, countRegionalBadges, lairs, nextRegionalBoss } from './data/regional-lairs';
 import {buildPortQuest,crossesFlightRing} from './lib/port-quest';
@@ -24,6 +24,8 @@ import { loadProfile, saveProfile, qualities, type Profile, type Item, type Clas
 import { qualityNames, controlRenderer } from './lib/render-quality';
 import { ProgressSettings } from './components/ProgressSettings';
 import cityArtwork from './assets/IMG_4581_1780875254934.webp';
+import { combatDamage, patrolStats, regionalBossHealth, regionalBossReward } from './lib/combat-balance';
+import { buildTrailGuides, trailGuides } from './lib/trail-guides';
 import { GameIcon, type IconName } from './components/GameIcon';
 import { buildLighthousePlaza, moveInPlaza, PLAZA_GOALS, type PlazaStage } from './lib/lighthouse-plaza';
 import { useState, useRef, useEffect, useCallback } from "react";
@@ -297,6 +299,15 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     const lava = plaza ? buildVolcanicLake() : null;
     if (lava) scene.add(lava.root);
     const walkingHeight=(x:number,z:number)=>Math.max(adventure?.floor(x,z)??0,bridgeFloor(x,z),lavaBridgeFloor(x,z));
+    const trail=plaza?buildTrailGuides(walkingHeight):null;
+    if (trail && plaza) {
+      scene.add(trail.root);
+      for (const {x,z} of trailGuides) {
+        const bottom=walkingHeight(x,z);
+        plaza.solids.push({x,z,radius:.52,bottom,top:bottom+2.05});
+      }
+    }
+    let nearbyResident=-1;
     let explored = saved.world.explored, portals = saved.world.portals;
     let pin = saved.world.pin, returned = saved.world.returned, nearPortal = -1;
     let gliding = false;
@@ -319,18 +330,26 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     if (!plaza && obstacles.some(o=>Math.hypot(player.position.x-o.x,player.position.z-o.z)<o.r+0.72)) player.position.set(0,0,14);
     player.rotation.y=Math.PI;scene.add(player);
     const eCols=[0xaa5533,0x6644aa,0xaa4422,0x44aa66,0x8866aa,0xcc4422,0x4488cc];
-    type Patrol = {x:number; z:number; tint:number};
+    type Patrol = {x:number; z:number; tint:number; guard?:boolean};
     type Enemy = {
       g:THREE.Group; bodyMat:THREE.MeshPhongMaterial; parts:{legL:THREE.Object3D;legR:THREE.Object3D;armR:THREE.Object3D};
-      home?:Patrol; hp:number; maxHp:number; alive:boolean; lastAtk:number; flash:number;
+      home?:Patrol; windup:number; hp:number; maxHp:number; alive:boolean; lastAtk:number; flash:number;
       wt:number; wa:number; animT:number; lunge:number; exp:number; zen:number; respawnAt:number; slowUntil:number;
     };
     const enemies: Enemy[] = [];
-    const patrols: Patrol[] = [{x:11,z:-51,tint:eCols[2]}, {x:27,z:-64,tint:eCols[0]}];
+    const patrols: Patrol[] = [
+      {x:11,z:-51,tint:eCols[2]}, {x:27,z:-64,tint:eCols[0],guard:true},
+      {x:-21,z:-103,tint:eCols[0]}, {x:25,z:-141,tint:eCols[1],guard:true},
+      {x:-12,z:-213,tint:eCols[6]}, {x:10,z:-262,tint:eCols[1]},
+    ];
     for (let sector=0;sector<9;sector++) {
       if (sector===4) continue;
       const {x,z}=portalPoint(sector);
-      patrols.push({x:x+18,z:z+14,tint:eCols[sector%eCols.length]}, {x:x-20,z:z-19,tint:eCols[(sector+3)%eCols.length]});
+      patrols.push(
+        {x:x+18,z:z+14,tint:eCols[sector%eCols.length]},
+        {x:x-20,z:z-19,tint:eCols[(sector+3)%eCols.length]},
+        {x:x-29,z:z+23,tint:eCols[(sector+4)%eCols.length],guard:true},
+      );
     }
     const spawnedPatrols = new Set<Patrol>();
     const activeEnemy = (enemy: Enemy) => enemy.alive && enemy.g.visible;
@@ -343,26 +362,32 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     function spawnEnemy(home?:Patrol) {
       const {x,z}=home ?? arenaPoint(16);
       const model=buildSimpleEnemy(home?.tint ?? eCols[Math.floor(Math.random()*eCols.length)]);
-      model.scale.setScalar(.92);
+      model.scale.setScalar(home?.guard?1.15:.92);
       model.position.set(x,home?walkingHeight(x,z):0,z);
       model.rotation.y=Math.random()*Math.PI*2;
       scene.add(model);
-      const hp=home ? 48 + (saved.level-1)*7 : 65;
-      enemies.push({g:model,home,hp,maxHp:hp,alive:true,lastAtk:0,flash:0,wt:0,wa:0,animT:0,
-        bodyMat:model.userData.bodyMat,parts:model.userData.parts,lunge:0,exp:24,zen:18,respawnAt:0,slowUntil:0});
+      const hp=home ? patrolStats(G.level,!!home.guard).hp : 65;
+      enemies.push({g:model,home,hp,maxHp:hp,alive:true,lastAtk:0,windup:0,flash:0,wt:0,wa:0,animT:0,
+        bodyMat:model.userData.bodyMat,parts:model.userData.parts,lunge:0,exp:home?.guard?44:28,zen:home?.guard?30:20,respawnAt:0,slowUntil:0});
     }
     if (!plaza) for(let i=0;i<8;i++) spawnEnemy();
     let boss: any=null;const bProj: any[]=[];let teleT=-1,teleX=0,teleZ=0;
     const arenaRing=new THREE.Mesh(new THREE.RingGeometry(14.4,15.2,64),GMAT(0xffcc33,{transparent:true,opacity:0.55,side:THREE.DoubleSide}));arenaRing.rotation.x=-Math.PI/2;arenaRing.position.y=0.06;arenaRing.visible=false;scene.add(arenaRing);
     const bossTele=new THREE.Mesh(new THREE.RingGeometry(2.6,3.2,32),GMAT(0xff3322,{transparent:true,opacity:0,side:THREE.DoubleSide}));bossTele.rotation.x=-Math.PI/2;bossTele.position.y=0.07;bossTele.visible=false;scene.add(bossTele);
-    function summonBoss(idx:number,location:{x:number;z:number}){
+    function summonBoss(idx:number,location:{x:number;z:number},rematch=false){
       const def=BOSSES[idx],bg=def.build();
       bg.position.set(location.x,0,location.z);scene.add(bg);
       arenaRing.position.set(location.x,0.06,location.z);arenaRing.visible=true;
-      const hp=plaza?Math.round(def.hp*0.48)+G.level*12:def.hp+G.level*45;
-      boss={active:true,idx,location,g:bg,hp,maxHp:hp,phase:1,flash:0,atkTimer:2.4,lastMelee:0,
+      const hp=plaza?regionalBossHealth(def.hp,G.level,G.equipped.arma?.atk??0,rematch):def.hp+G.level*45;
+      boss={active:true,idx,location,rematch,g:bg,hp,maxHp:hp,phase:1,flash:0,atkTimer:2.1,lastMelee:clock.elapsedTime,
         headY:bg.userData.headY,accent:def.accent,accentHex:def.accentHex,ud:bg.userData};
       addF(location.x,bg.userData.headY+1.5,location.z,def.name,def.accentHex,true);
+    }
+    function removeProjectile(index:number) {
+      const [{mesh}]=bProj.splice(index,1);
+      scene.remove(mesh);
+      mesh.geometry.dispose();
+      mesh.material.dispose();
     }
     function removeBoss(){
       if(!boss)return;
@@ -372,16 +397,24 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         object.geometry.dispose();
         for(const material of Array.isArray(object.material)?object.material:[object.material])material.dispose();
       });
-      for(const {mesh} of bProj){scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();}
-      bProj.length=0;arenaRing.visible=false;bossTele.visible=false;teleT=-1;boss=null;slowUntil=0;
+      while (bProj.length) removeProjectile(bProj.length-1);
+      arenaRing.visible=false;bossTele.visible=false;teleT=-1;boss=null;slowUntil=0;
     }
     function spawnBProj(b: any){const m=new THREE.Mesh(SP(0.42,8,8),GMAT(b.accent));m.position.set(b.g.position.x,b.headY*0.6,b.g.position.z);const dxp=player.position.x-b.g.position.x,dzp=player.position.z-b.g.position.z,dir=Math.atan2(dxp,dzp)+(Math.random()-0.5)*0.45,sp=11;scene.add(m);bProj.push({mesh:m,vx:Math.sin(dir)*sp,vz:Math.cos(dir)*sp,t:3});}
     function hitBoss(dmg: number){if(!boss||!boss.active)return;const crit=Math.random()<0.15;if(crit)dmg=Math.round(dmg*1.8);boss.hp-=dmg;boss.flash=1;playGameSound('strike',.93,.78);addF(boss.g.position.x,boss.headY,boss.g.position.z,String(dmg),crit?'#ffcc33':'#ffffff',crit);if(boss.phase===1&&boss.hp<=boss.maxHp*0.5){boss.phase=2;addF(boss.g.position.x,boss.headY+1,boss.g.position.z,'FASE 2!',boss.accentHex,true);}if(boss.hp<=0)defeatBoss();}
     function defeatBoss(){
       if(!boss)return;
-      const {idx,g,headY}=boss;
+      const {idx,g,headY,rematch}=boss;
+      const reward=regionalBossReward(idx,rematch);
+      G.exp+=reward.xp;G.zen+=reward.coins;
+      if (rematch) {
+        addF(g.position.x,headY,g.position.z,'REVANCHE VENCIDA!','#ffcc33',true);
+        playGameSound('success');
+        narrateLumi(`Você venceu a revanche! Ganhou ${reward.coins} moedas.`);
+        removeBoss();
+        return;
+      }
       addF(g.position.x,headY,g.position.z,'INSÍGNIA CONQUISTADA!','#ffcc33',true);
-      G.exp+=400+idx*220;G.zen+=300+idx*160;
       regional=[...regional,idx];
       defeatedIdx=Math.max(defeatedIdx,idx);
       G.inventory=[...G.inventory,rollLoot(G.level+5,true),rollLoot(G.level+5,true)];
@@ -644,6 +677,10 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         if(boss&&Math.hypot(x-boss.location.x,z-boss.location.z)>retreatRadius)removeBoss();
         const battles={defeated:regional,runwayLit:portRings===port.rings.length,towerRepaired:tower.stage==='done'};
         const encounter=regionalEncounter(x,z,battles);
+        if (!boss && inp.rematch && grounded) {
+          const replay=regionalRematchAt(x,z,regional);
+          if (replay>=0) summonBoss(replay,lairs[replay],true);
+        }
         if(!boss&&encounter>=0)summonBoss(encounter,lairs[encounter]);
         markers?.update(x,z,battles,now);
         for (const patrol of patrols) {
@@ -655,6 +692,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       }else{
         markers?.update(0,0);
       }
+      inp.rematch=false;
       const punches = inp.punches;
       inp.punches = 0;
       if (!plaza || exploring) for (let punch = 0; punch < punches; punch++) doBasic();
@@ -888,11 +926,13 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         const homeDistance = e.home ? Math.hypot(player.position.x-e.home.x,player.position.z-e.home.z) : 0;
         e.g.visible = e.alive && homeDistance < 62;
         if (homeDistance >= 62) continue;
+        const stats=patrolStats(G.level,!!e.home?.guard);
         if (!e.alive) {
           if (now>=e.respawnAt && (!e.home || homeDistance>10)) {
             const {x,z}=e.home ?? arenaPoint(18);
             p.set(x,e.home?walkingHeight(x,z):0,z);
-            e.hp=e.maxHp;e.alive=true;
+            e.maxHp=e.home?stats.hp:e.maxHp;
+            e.hp=e.maxHp;e.alive=true;e.lastAtk=now;e.windup=0;
           }
           continue;
         }
@@ -906,15 +946,25 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         if (homeDistance < 20 && dist < (e.home?11:22)) {
           enemyNearby ||= dist < 10;
           e.g.rotation.y=lerpA(e.g.rotation.y,Math.atan2(dx,dz),0.2);
-          if (dist>2.15) {
-            const step=(e.home?2.9:3.6)*dt*(now<e.slowUntil?.24:1);
+          if (e.windup>0) {
+            e.windup-=dt*(now<e.slowUntil?.45:1);
+            e.bodyMat.emissiveIntensity=.38;
+            if (e.windup<=0) {
+              e.lunge=1;
+              e.bodyMat.emissiveIntensity=0;
+              if (canReach && dist<=stats.range+.2) {
+                receiveDamage(combatDamage(stats.damage,G.def+(G.equipped.armadura?.def||0)));
+              }
+            }
+          } else if (dist>stats.range-.2) {
+            const step=stats.speed*dt*(now<e.slowUntil?.24:1);
             moveX=dx/dist*step;moveZ=dz/dist*step;
-          } else if (canReach && now-e.lastAtk>1.4) {
-            e.lastAtk=now;e.lunge=1;
-            const defense=G.def+(G.equipped.armadura?.def||0);
-            receiveDamage(Math.max(1,Math.round(5-defense*.4+e.maxHp*.06)));
+          } else if (canReach && now-e.lastAtk>stats.interval) {
+            e.lastAtk=now;e.windup=e.home?.guard?.50:.34;
           }
         } else if (e.home) {
+          e.windup=0;
+          e.bodyMat.emissiveIntensity=e.flash*.9;
           const dx=e.home.x-p.x,dz=e.home.z-p.z,distance=Math.hypot(dx,dz);
           if (distance>0.2) {
             const step=Math.min(1.9*dt,distance);
@@ -943,7 +993,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       if(boss&&boss.active){const b=boss,ud=b.ud||{};const bossStep=now<slowUntil?dt*.24:dt;if(b.flash>0){b.flash=Math.max(0,b.flash-dt*4);}
         const dxp=player.position.x-b.g.position.x,dzp=player.position.z-b.g.position.z,dp=Math.hypot(dxp,dzp)||1;
         b.g.rotation.y=lerpA(b.g.rotation.y,Math.atan2(dxp,dzp),0.05);
-        const bspd=(b.phase===2?3.4:2.3);if(dp>4.5){b.g.position.x+=dxp/dp*bspd*bossStep;b.g.position.z+=dzp/dp*bspd*bossStep;}
+        const bspd=(b.phase===2?3.85:2.65);if(dp>4.5){b.g.position.x+=dxp/dp*bspd*bossStep;b.g.position.z+=dzp/dp*bspd*bossStep;}
         const lx=b.g.position.x-b.location.x,lz=b.g.position.z-b.location.z;
         const ar=Math.hypot(lx,lz);
         if(ar>13){b.g.position.x=b.location.x+lx*13/ar;b.g.position.z=b.location.z+lz*13/ar;}
@@ -952,10 +1002,10 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         if(ud.clockHands){ud.clockHands[0].rotation.z-=dt*1.4;ud.clockHands[1].rotation.z-=dt*0.5;}
         if(ud.crown)ud.crown.rotation.y+=dt*1.0;
         if(ud.core)ud.core.scale.setScalar(1+Math.sin(now*6)*0.14);
-        if(dp<4.5&&now-b.lastMelee>(now<slowUntil?3.5:1.4)){b.lastMelee=now;const df=G.def+(G.equipped.armadura?.def||0);const dmg=Math.max(3,Math.round(14+b.idx*4-df*0.4));receiveDamage(dmg);}
-        b.atkTimer-=bossStep;if(b.atkTimer<=0){b.atkTimer=(b.phase===2?1.7:2.7);if(Math.random()<0.5){teleX=player.position.x;teleZ=player.position.z;teleT=now;bossTele.position.set(teleX,0.07,teleZ);bossTele.visible=true;}else{const shots=b.phase===2?3:1;for(let s=0;s<shots;s++)spawnBProj(b);}}}
-      if(teleT>=0){const t=(now-teleT)/0.8;(bossTele.material as THREE.MeshBasicMaterial).opacity=0.75*(0.4+0.6*Math.sin(t*Math.PI*4)*(t<0.9?1:0));if(t>=1){bossTele.visible=false;teleT=-1;const pd=Math.hypot(player.position.x-teleX,player.position.z-teleZ);if(pd<3.4){const df=G.def+(G.equipped.armadura?.def||0),bi=boss?boss.idx:0,dmg=Math.max(6,Math.round(28+bi*6-df*0.5));receiveDamage(dmg);}ring.position.set(teleX,0.1,teleZ);ring.visible=true;ringT=now;}}
-      for(let i=bProj.length-1;i>=0;i--){const p=bProj[i];p.mesh.position.x+=p.vx*dt;p.mesh.position.z+=p.vz*dt;p.t-=dt;const pdd=Math.hypot(player.position.x-p.mesh.position.x,player.position.z-p.mesh.position.z);if(pdd<1.5){const df=G.def+(G.equipped.armadura?.def||0),bi=boss?boss.idx:0,dmg=Math.max(3,Math.round(15+bi*4-df*0.4));receiveDamage(dmg);scene.remove(p.mesh);bProj.splice(i,1);}else if(p.t<=0){scene.remove(p.mesh);bProj.splice(i,1);}}
+        if(dp<4.5&&now-b.lastMelee>(now<slowUntil?3.5:1.4)){b.lastMelee=now;const df=G.def+(G.equipped.armadura?.def||0);const dmg=combatDamage(20+b.idx*4+G.level*.85,df);receiveDamage(dmg);}
+        b.atkTimer-=bossStep;if(b.atkTimer<=0){b.atkTimer=(b.phase===2?1.5:2.3);if(Math.random()<0.5){teleX=player.position.x;teleZ=player.position.z;teleT=now;bossTele.position.set(teleX,0.07,teleZ);bossTele.visible=true;}else{const shots=b.phase===2?3:1;for(let s=0;s<shots;s++)spawnBProj(b);}}}
+      if(teleT>=0){const t=(now-teleT)/0.8;(bossTele.material as THREE.MeshBasicMaterial).opacity=0.38+0.30*(0.5+0.5*Math.sin(t*Math.PI*4));if(t>=1){bossTele.visible=false;teleT=-1;const pd=Math.hypot(player.position.x-teleX,player.position.z-teleZ);if(pd<3.4){const df=G.def+(G.equipped.armadura?.def||0),bi=boss?boss.idx:0,dmg=combatDamage(34+bi*7+G.level*1.35,df);if (player.position.y<1.55) receiveDamage(dmg);}ring.position.set(teleX,0.1,teleZ);ring.visible=true;ringT=now;}}
+      for(let i=bProj.length-1;i>=0;i--){const p=bProj[i];p.mesh.position.x+=p.vx*dt;p.mesh.position.z+=p.vz*dt;p.t-=dt;const pdd=Math.hypot(player.position.x-p.mesh.position.x,player.position.z-p.mesh.position.z);if(pdd<1.5){const df=G.def+(G.equipped.armadura?.def||0),bi=boss?boss.idx:0,dmg=combatDamage(21+bi*5+G.level,df);receiveDamage(dmg);removeProjectile(i);}else if(p.t<=0){removeProjectile(i);}}
       for(let i=lootDrops.length-1;i>=0;i--){const ld=lootDrops[i];ld.bobT+=dt*2;ld.mesh.position.y=walkingHeight(ld.x,ld.z)+0.55+Math.sin(ld.bobT)*0.15;ld.mesh.rotation.y+=dt*1.4;const pd=Math.hypot(player.position.x-ld.x,player.position.z-ld.z);if (pd < 1.8 && Math.abs(player.position.y-ld.mesh.position.y)<2 && G.inventory.length < BAG_CAPACITY) {
         removeLoot(ld);
         lootDrops.splice(i,1);
@@ -1030,6 +1080,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         G.mp = G.maxMp;
         addF(player.position.x,3.2,player.position.z,'Nível '+G.level,'#ffcc33',true);
       }
+      if (trail) nearbyResident=trail.update(player.position.x,player.position.y,player.position.z,exploring,now);
       const guide=plaza&&!celebrating&&!boss?.active
         ? guideJourney({stage:plazaStage,tower,portRings,pin,defeated:regional},player.position,plaza.npc)
         : null;
@@ -1050,11 +1101,13 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       }
       drawOverlay(now);
       if(frameN%6===0){const m=curMission();let mp_=0;if(m.type==='kill')mp_=Math.min(G.kills,m.target);else if(m.type==='item')mp_=Math.min(G.items,m.target);else if(m.type==='zone')mp_=G.visitedZones.has(m.target)?1:0;else if(m.type==='zen')mp_=Math.min(G.zen,m.target);
-        hudRef.current={debugReport,hp:G.hp,maxHp:G.maxHp,mp:G.mp,maxMp:G.maxMp,level:G.level,exp:G.exp,expNeed:expNeed(G.level),zen:progress.current.coins,zoneName:cz.name,zoneColor:cz.color,mission:{text:m.text,progress:mp_,target:m.type==='zone'?1:m.target},cds:{...cds},ready:{s1:G.mp>=12,s2:G.mp>=24},inventory:[...G.inventory],equipped:{...G.equipped},enemyNearby,shieldSeconds,bossActive:!!(boss&&boss.active),activeBossId:boss?.idx,bossIdx:G.bossIdx};}
+        hudRef.current={debugReport,hp:G.hp,maxHp:G.maxHp,mp:G.mp,maxMp:G.maxMp,level:G.level,exp:G.exp,expNeed:expNeed(G.level),zen:progress.current.coins,zoneName:cz.name,zoneColor:cz.color,mission:{text:m.text,progress:mp_,target:m.type==='zone'?1:m.target},cds:{...cds},ready:{s1:G.mp>=12,s2:G.mp>=24},inventory:[...G.inventory],equipped:{...G.equipped},enemyNearby,shieldSeconds,bossActive:!!(boss&&boss.active),bossHp:boss?.hp,bossMaxHp:boss?.maxHp,activeBossId:boss?.idx,bossIdx:G.bossIdx};}
       if (plaza && hudRef.current) {
         hudRef.current.plaza = {
           stage: plazaStage, x:player.position.x,z:player.position.z,regionalGuide:exploring&&grounded?regionalGuides.findIndex(guide=>near(guide,2.5)):-1,nearPortal,nearGuide:exploring&&grounded&&near(quest.guide,2.55),nearChest:exploring&&grounded&&near(quest.chest,2.55),airborne:!grounded,airSpent:jetUsed||airborneBoost,
-          talking,guide,guideHeading:guide?getGuideHeading(player.position,guide.target,viewYaw):null,
+          talking,resident:grounded?nearbyResident:-1,
+          rematch:exploring&&grounded&&!boss?regionalRematchAt(player.position.x,player.position.z,regional):-1,
+          guide,guideHeading:guide?getGuideHeading(player.position,guide.target,viewYaw):null,
           canTalk: grounded && Math.hypot(player.position.x - plaza.npc.x, player.position.z - plaza.npc.z) < 2.7,
         };
       }
@@ -1353,7 +1406,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     xp: profile.xp, coins: profile.coins, bossProgress: profile.bossProgress,
     missions:profile.missions, world:profile.world, currentZone:profile.currentZone,
   });
-  const inputRef=useRef({sprint:false,panel:null as SessionPanel,readingTower:false,towerAction:null as "guide"|"chest"|null,mapOpen:false,travel:false,pinRequest:null as number|null,cancelGlide:false,mx:0,my:0,lookDX:0,lookDY:0,looking:false,dismissedCelebration:profile.world.stage==="lit",jump:0,interact:false,continueDialogue:false,punches:0,skill1:false,skill2:false,inventoryActions:[] as InventoryAction[],summonBoss:false,keys:{} as Record<string,boolean>});
+  const inputRef=useRef({sprint:false,panel:null as SessionPanel,readingTower:false,towerAction:null as "guide"|"chest"|null,mapOpen:false,travel:false,pinRequest:null as number|null,cancelGlide:false,mx:0,my:0,lookDX:0,lookDY:0,looking:false,dismissedCelebration:profile.world.stage==="lit",jump:0,interact:false,continueDialogue:false,punches:0,skill1:false,skill2:false,inventoryActions:[] as InventoryAction[],rematch:false,summonBoss:false,keys:{} as Record<string,boolean>});
   const hudRef=useRef<any>(null),sizeRef=useRef({w:360,h:640}),overlayRef=useRef<HTMLCanvasElement>(null);
   const[hud,setHud]=useState<any>(null);
   const[panel,setPanel]=useState<SessionPanel>(null);
@@ -1365,8 +1418,8 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   const [celebrationDismissed, setCelebrationDismissed] = useState(profile.world.stage==="lit");
   const [mapOpen,setMapOpen]=useState(false);
   const [towerDialog,setTowerDialog]=useState(false);
-  const [guideLine,setGuideLine]=useState<(typeof regionalGuides)[number]|null>(null);
-  const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; x:number;z:number;regionalGuide:number;nearPortal:number;nearGuide:boolean;nearChest:boolean;airborne:boolean;airSpent:boolean;guide:JourneyGuide|null;guideHeading:ReturnType<typeof getGuideHeading>|null; talking: boolean; canTalk: boolean } | undefined : undefined;
+  const [guideLine,setGuideLine]=useState<({name:string;line:string})|null>(null);
+  const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; x:number;z:number;regionalGuide:number;resident:number;rematch:number;nearPortal:number;nearGuide:boolean;nearChest:boolean;airborne:boolean;airSpent:boolean;guide:JourneyGuide|null;guideHeading:ReturnType<typeof getGuideHeading>|null; talking: boolean; canTalk: boolean } | undefined : undefined;
   function changePanel(open:SessionPanel) {
     const input=inputRef.current;
     Object.assign(input,{panel:open,keys:{},mx:0,my:0,lookDX:0,lookDY:0,
@@ -1411,6 +1464,10 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   const from=plazaHud?.nearPortal ?? -1;
   const dest=from===4 || (pin!==from && portals.includes(pin)) ? pin : 4;
   const canTravel=exploring && from>=0 && dest!==from && portals.includes(dest);
+  const rematchId=plazaHud?.rematch??-1;
+  const resident=trailGuides[plazaHud?.resident??-1];
+  const showResident=resident&&!canTravel&&rematchId<0&&!plazaHud?.nearGuide&&!plazaHud?.nearChest&&
+    (plazaHud?.regionalGuide??-1)<0&&!plazaHud?.canTalk&&!plazaHud?.talking&&!hud?.bossActive;
   const currentRegion=exploring?regionAt(plazaHud.x,plazaHud.z):null;
   const regionalBoss=lairs.findIndex(lair=>lair.region===currentRegion);
   const guide=plazaHud?.guide;
@@ -1449,13 +1506,23 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
       onPin={id=>{inputRef.current.pinRequest=id;}} onOpen={value=>{Object.assign(inputRef.current,{mapOpen:value,keys:{},mx:0,my:0,lookDX:0,lookDY:0,jump:0});setMapOpen(value);}}/>}
     </div>
     <div className="game-hud-utility">
+    {hud?.bossActive&&<meter className="game-sr-only" aria-label="Vida do chefão" min={0} max={hud.bossMaxHp} value={Math.max(0,hud.bossHp)}/>}
     {(hud?.bossActive||hud?.enemyNearby)&&<div className="regional-health"><GameIcon name="shield" size={18}/>
       <meter aria-label="Vida do robô" min={0} max={hud.maxHp} value={Math.max(0,hud.hp)}/></div>}
       <button type="button" className="game-toolbar-button game-backpack-trigger" onClick={()=>changePanel('inventory')}
         aria-haspopup="dialog" aria-label="Inventário"><GameIcon name="backpack" size={32}/></button>
     </div>
     </div>
-    {canTravel&&!towerDialog&&!mapOpen&&!guideLine&&plazaHud.regionalGuide<0&&<button className="plaza-talk" onClick={()=>{inputRef.current.travel=true;narrateLumi('Vamos para '+regionNames[dest]);}}><GameIcon name="orbit"/> {regionNames[dest]}</button>}
+    {rematchId>=0&&!mapOpen&&!panel&&!towerDialog&&!guideLine&&!hud?.bossActive&&
+      <button type="button" className="plaza-talk rematch-button" onClick={()=>{inputRef.current.rematch=true;}}>
+        <GameIcon name="swords" size={23}/> Revanche
+      </button>}
+    {showResident&&!mapOpen&&!panel&&!guideLine&&!towerDialog&&!celebrating&&
+      <button type="button" className="plaza-talk" onClick={()=>{
+        Object.assign(inputRef.current,{readingTower:true,keys:{},mx:0,my:0,jump:0});
+        setGuideLine(resident);narrateLumi(resident.line);
+      }}><GameIcon name="speech" size={22}/> Falar com {resident.name}</button>}
+    {rematchId<0&&canTravel&&!towerDialog&&!mapOpen&&!guideLine&&plazaHud.regionalGuide<0&&<button className="plaza-talk" onClick={()=>{inputRef.current.travel=true;narrateLumi('Vamos para '+regionNames[dest]);}}><GameIcon name="orbit"/> {regionNames[dest]}</button>}
     {!mapOpen&&!panel&&!guideLine&&!towerDialog&&!plazaHud?.talking&&!celebrating&&<Controls inputRef={inputRef} hud={hud} clsId={clsId} plazaMode={plazaMode} exploring={exploring}/>}
     {exploring&&!mapOpen&&!towerDialog&&plazaHud.nearGuide&&!(plazaHud.nearChest&&tower.stage==='chest')&&
       <button className="plaza-talk" onClick={openTowerDialog}><GameIcon name="speech" size={22}/> Falar com Tico</button>}
