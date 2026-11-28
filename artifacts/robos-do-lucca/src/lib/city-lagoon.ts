@@ -16,12 +16,22 @@ export function bridgeFloor(x:number,z:number) {
 export function buildCityLagoon() {
   const root=new THREE.Group();
   const points:number[]=[], uv:number[]=[], indices:number[]=[];
+  const banks:number[]=[], bankFaces:number[]=[], bankColors:number[]=[];
+  const sand=new THREE.Color(0xc9b78a), moss=new THREE.Color(0x8bac71);
   for(let i=0;i<=96;i++) {
     const a=Math.PI*2*i/96,c=Math.cos(a),s=Math.sin(a);
     const bay=1+0.072*Math.cos(3*a)+0.043*Math.sin(5*a);
-    points.push(14.14*c,0.042,17.46*s, 33*c*bay,0.042,-8+36*s*bay);
+    const x=33*c*bay,z=-8+36*s*bay;
+    points.push(14.14*c,0.042,17.46*s, x,0.042,z);
+    const width=1.08+.53*Math.sin(a*7+1.6);
+    banks.push(x,0.039,z,x+c*.45,.047,z+s*.45,x+c*width,.014,z+s*width);
+    bankColors.push(sand.r,sand.g,sand.b,sand.r,sand.g,sand.b,moss.r,moss.g,moss.b);
     uv.push(i/96,0,i/96,1);
-    if(i<96) {const k=i*2;indices.push(k,k+2,k+1,k+1,k+2,k+3);}
+    if(i<96) {
+      const k=i*2,b=i*3;
+      indices.push(k,k+2,k+1,k+1,k+2,k+3);
+      bankFaces.push(b,b+3,b+1,b+1,b+3,b+4,b+1,b+4,b+2,b+2,b+4,b+5);
+    }
   }
   const surface=new THREE.BufferGeometry();
   surface.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
@@ -62,6 +72,14 @@ export function buildCityLagoon() {
       }`,
   });
   root.add(new THREE.Mesh(surface,water));
+  const bank=new THREE.BufferGeometry();
+  bank.setAttribute('position',new THREE.Float32BufferAttribute(banks,3));
+  bank.setAttribute('color',new THREE.Float32BufferAttribute(bankColors,3));
+  bank.setIndex(bankFaces);
+  bank.computeVertexNormals();
+  const shore=new THREE.Mesh(bank,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));
+  shore.receiveShadow=true;
+  root.add(shore);
   const plank=new THREE.BoxGeometry(1,1,1);
   const paint=new THREE.MeshLambertMaterial({color:0xffffff});
   const pieces:{matrix:THREE.Matrix4,color:THREE.Color}[]=[];

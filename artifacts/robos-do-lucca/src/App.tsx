@@ -19,6 +19,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {coastalSky} from './lib/coastal-sky';
 import { AdventureMap, regionNames } from './components/AdventureMap';
 import { buildAdventureWorld } from './lib/adventure-world';
+import {onTowerTrail} from './lib/tower-trail';
 import { portalAt, portalPoint, regionAt } from './lib/exploration';
 import { getGuideHeading, guideJourney, type JourneyGuide } from './lib/journey-guide';
 import { batchRigidPieces } from './lib/static-meshes';
@@ -887,7 +888,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
           const {x,y,z}=player.position;
           const bridge=bridgeFloor(x,z)>0;
           const plazaStone=y>.18||Math.hypot(x,z*13/17)<13;
-          const stone=!plaza||plazaStone||regionAt(x,z)===5||lavaBridgeFloor(x,z)>0;
+          const stone=!plaza||plazaStone||onTowerTrail(x,z)||regionAt(x,z)===5||lavaBridgeFloor(x,z)>0;
           playGameSound(bridge?'bridge':stone?'stone':'grass',running?.82:.58,(running?1.06:1)*(alternateStep?.96:1.07));
         }
       } else stepDistance=0;

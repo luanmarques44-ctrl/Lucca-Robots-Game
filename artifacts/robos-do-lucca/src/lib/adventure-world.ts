@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import { towerRoadX } from './exploration';
+import {canopyGeometry} from './plaza-vegetation';
+import {buildTowerTrail,createTrailMaterials,towerTrailWidth} from './tower-trail';
 
 const REGION_SIZE = 300;
 const EDGE = 450;
 const GRID = 5;
-const GROUND_COLORS = [0x98b9b6,0xb0b485,0x9989a7,0x619781,0x94c697,0x9c6c59,0xcfb482,0xb5a36f,0x76a9bb];
+const GROUND_COLORS = [0x98b9b6,0xa6ad73,0x9989a7,0x619781,0x94c697,0x9c6c59,0xcfb482,0xb5a36f,0x76a9bb];
 const ACCENTS = [0x9fd7bc,0xffcc67,0xb3a4ee,0x91d8a2,0x7ee2d8,0xff9054,0xf2be8f,0xc6e67f,0x84dfff];
 
 type Solid = { x:number; z:number; radius:number; bottom:number; top:number };
-type Zone = { group:THREE.Group; solids:Solid[]; terrain:THREE.BufferGeometry };
+type Zone = { group:THREE.Group; solids:Solid[]; terrain:THREE.BufferGeometry; trail?:THREE.BufferGeometry };
 const regionAxis = (p:number) => Math.max(0,Math.min(2,Math.floor((p+EDGE)/REGION_SIZE)));
 const regionCenter = (i:number) => (i-1)*REGION_SIZE;
 // Grid heights and collision share the very same triangles, including their diagonal.
@@ -63,7 +65,7 @@ export function buildAdventureWorld() {
     dome:new THREE.SphereGeometry(1,18,6,0,Math.PI*2,0,Math.PI/2),
     arch:new THREE.TorusGeometry(1,0.115,6,16,Math.PI),
     rib:new THREE.TorusGeometry(1,0.019,4,16,Math.PI),frond:palmFrond(),
-    roof:new THREE.ConeGeometry(1,1,8), leaf:new THREE.IcosahedronGeometry(1,0),
+    roof:new THREE.ConeGeometry(1,1,8), leaf:new THREE.IcosahedronGeometry(1,0), crown:canopyGeometry(),
     ring:new THREE.TorusGeometry(1,0.065,5,32), rock:new THREE.DodecahedronGeometry(1,0),
   };
   type Shape=keyof typeof shapes;
@@ -81,6 +83,8 @@ export function buildAdventureWorld() {
   shapes.dome.setAttribute('color',new THREE.BufferAttribute(reflections,3));
   const glazing = new THREE.MeshPhongMaterial({color:0xffffff,vertexColors:true,shininess:78,specular:0x9acbe0});
   const foliage = new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+  const trees = new THREE.MeshLambertMaterial({vertexColors:true});
+  const trailMaterials=createTrailMaterials();
   const terrainMaterial = new THREE.MeshLambertMaterial({vertexColors:true});
   const matrix = new THREE.Object3D();
   const color = new THREE.Color();
@@ -98,7 +102,7 @@ export function buildAdventureWorld() {
     }
     function finish() {
       for (const {shape,light,matrices,colors} of batches.values()) {
-        const surface = shape==='frond' ? foliage : shape==='dome' ? glazing : light ? glow : matte;
+        const surface = light ? glow : shape==='frond' ? foliage : shape==='crown' ? trees : shape==='dome' ? glazing : matte;
         const mesh=new THREE.InstancedMesh(shapes[shape],surface,matrices.length);
         matrices.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,color.setHex(colors[i]));});
         mesh.computeBoundingSphere();mesh.receiveShadow=!light;group.add(mesh);
@@ -219,21 +223,32 @@ export function buildAdventureWorld() {
     const body=(x:number,z:number,radius:number,bottom:number,top:number)=>local.push({x,z,radius,bottom,top});
     const aroundRamp = id===4;
     const divisions=aroundRamp?60:2, grid=REGION_SIZE/divisions;
-    const coords=[],colors=[],indices=[];
+    const coords=[],colors=[],indices=[],uv=[];
     for(let j=0;j<=divisions;j++) for(let i=0;i<=divisions;i++) {
       const x=cx-150+i*grid,z=cz-150+j*grid;
       coords.push(x,vertexHeight(x,z)-0.006,z);
-      color.setHex(GROUND_COLORS[id]).multiplyScalar(0.96+0.035*Math.cos(x*0.045)*Math.sin(z*0.042));
+      uv.push(x*.27,z*.27);
+      const variation=.94+.056*Math.cos(x*.045)*Math.sin(z*.042);
+      color.setHex(GROUND_COLORS[id]).multiplyScalar(variation);
       colors.push(color.r,color.g,color.b);
       if(i<divisions&&j<divisions) {const a=j*(divisions+1)+i;indices.push(a,a+divisions+1,a+1,a+1,a+divisions+1,a+divisions+2);}
     }
     const terrain=new THREE.BufferGeometry();
     terrain.setAttribute('position',new THREE.Float32BufferAttribute(coords,3));
     terrain.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+    terrain.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
     terrain.setIndex(indices);terrain.computeVertexNormals();
-    const ground=new THREE.Mesh(terrain,terrainMaterial);ground.receiveShadow=true;group.add(ground);
-    const accent=ACCENTS[id];
     const route=(id===1||id===4);
+    const ground=new THREE.Mesh(terrain,route?trailMaterials.lawn:terrainMaterial);
+    ground.receiveShadow=true;
+    group.add(ground);
+    const trail=route?buildTowerTrail(id===4?-150:-300,id===4?-45.5:-150,floor):undefined;
+    if (trail) {
+      const paved=new THREE.Mesh(trail,trailMaterials.paving);
+      paved.receiveShadow=true;
+      group.add(paved);
+    }
+    const accent=ACCENTS[id];
     const px=id===4?5:cx;
     const padY=floor(px,cz);
     p.add('drum',0x224c60,px,padY+0.018,cz,2.2,0.035,2.2);
@@ -243,13 +258,13 @@ export function buildAdventureWorld() {
       const z=cz+t;
       const x=route&&z<=0&&z>=-300?towerRoadX(z):cx;
       if(Math.abs(t)>7) {
-        p.add('box',0x5c8483,x,floor(x,z)+0.05,z,2.5,0.09,1.3);
+        if (!(route && z<=-45.5 && z>=-300)) p.add('box',0x5c8483,x,floor(x,z)+0.05,z,2.5,0.09,1.3);
         if(id!==4||Math.abs(t)>18) p.add('box',0x68928d,cx+t,floor(cx+t,cz)+0.025,cz,1.3,0.05,2.5);
       }
     }
     if(route) {
       // Slice the ramp at mesh grid crossings, placing indicators tangent to the walkable surface.
-      const from=id===4?-150:-300, to=id===4?0:-150;
+      const from=id===4?-150:-300, to=id===4?-46:-150;
       for(let z=from+2;z<to;z+=5) {
         const x=towerRoadX(z), y=floor(x,z);
         const tilt=-Math.atan2(floor(x,z+0.25)-floor(x,z-0.25),0.5);
@@ -323,6 +338,25 @@ export function buildAdventureWorld() {
           body(cx,cz,0.49,y,y+3.6);
         }
       }
+      // A planted edge frames the road without putting foliage over the arrows.
+      for (const [index,z] of (id===4?[-56,-73,-91,-117,-138]:[-159,-183,-204,-229,-251,-272,-286]).entries()) {
+        const center=towerRoadX(z), width=towerTrailWidth(z);
+        const side=index%2?-1:1;
+        const x=center+side*(width+5.6), y=floor(x,z);
+        const height=3.2+(index%3)*.63;
+        p.add('drum',0x84654e,x,y+height*.47,z,.28,height*.94,.28);
+        body(x,z,.29,y,y+height);
+        for (const [ox,oz,r] of [[-.95,.28,1.66],[.86,-.36,1.48],[.16,.32,1.87]]) {
+          p.add('crown',index%2?0x63a773:0x69af62,x+ox,y+height+oz,z+oz,r,r*.73,r*.90,0,z,0);
+        }
+        for (const opposite of [-1,1]) {
+          const lx=center+opposite*(width+.45), ly=floor(lx,z);
+          p.add('drum',0x507277,lx,ly+.38,z,.095,.76,.095);
+          p.add('drum',0xc0a37e,lx,ly+.13,z,.21,.26,.21);
+          p.add('dome',0xffe0a4,lx,ly+.68,z,.17,.21,.17,0,0,0,true);
+          body(lx,z,.19,ly,ly+.89);
+        }
+      }
       // Group low plants outside the gold road markers and leave a clear route past every bend.
       for (const z of id===4?[-55,-78,-108,-135]:[-166,-187,-214,-240,-266]) {
         for (const side of [-1,1]) {
@@ -344,6 +378,7 @@ export function buildAdventureWorld() {
         for(const [x,z,h] of [[-8,-64,8],[31,-59,8.5],[-14,-82,10],[36,-84,7.2],[-7,-124,9],[28,-130,10.3]])palm(x,z,h,x);
       } else {
         // Low pavilions frame the tower face, leaving the approach and portal visible.
+        arcade(0,-278,2.85,0);
         observatory(-24,-305,6.1,11.7,0x58899f);
         observatory(27,-311,7.2,14.3,0x6094ac);
         arcade(-22,-289,2.55,0.16);
@@ -399,12 +434,12 @@ export function buildAdventureWorld() {
 
     }
     p.finish();root.add(group);
-    return {group,terrain,solids:local};
+    return {group,terrain,trail,solids:local};
   }
   function unload(id:number,zone:Zone) {
     root.remove(zone.group);
     zone.group.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose();});
-    zone.terrain.dispose();loaded.delete(id);
+    zone.terrain.dispose();zone.trail?.dispose();loaded.delete(id);
   }
   let lastX=Infinity,lastZ=Infinity,lastId=-1;
   function update(x:number,z:number) {
@@ -428,7 +463,7 @@ export function buildAdventureWorld() {
   function dispose() {
     for(const [id,zone] of loaded)unload(id,zone);
     root.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose();});
-    Object.values(shapes).forEach(g=>g.dispose());matte.dispose();glow.dispose();glazing.dispose();foliage.dispose();terrainMaterial.dispose();
+    Object.values(shapes).forEach(g=>g.dispose());matte.dispose();glow.dispose();glazing.dispose();foliage.dispose();trees.dispose();terrainMaterial.dispose();trailMaterials.dispose();
     solids.length=0;root.clear();
   }
   update(0,0);
