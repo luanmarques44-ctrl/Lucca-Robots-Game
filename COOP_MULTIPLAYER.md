@@ -1,8 +1,8 @@
 # Modo cooperativo: Terminal de Amigos
 
-A primeira expedição em dupla usa a praça como entrada e acontece no Distrito Vulcânico. O robô que cria a sala é o anfitrião. O código de seis dígitos expira em 15 minutos se a entrada ainda estiver pendente. O anfitrião aprova a segunda vaga e começa quando os dois escolherem robôs. A senha `LUCCA` só libera os raros para o convidado na sala aprovada. O servidor decide o estado dos faróis, da luta e da vitória.
+A primeira expedição em dupla usa a praça como entrada e acontece no Distrito Vulcânico. O robô que cria a sala é o anfitrião. O código de seis dígitos expira em 15 minutos se a entrada ainda estiver pendente. A sala tem até quatro jogadores, contando o anfitrião. O mesmo código convida até três pessoas. O anfitrião aprova cada convidado e começa quando todos os presentes escolherem robôs. A senha `LUCCA` só libera os raros para o convidado na sala aprovada. O servidor decide o estado dos faróis, da luta e da vitória.
 
-Durante a expedição os jogadores conservam câmeras e controles próprios. O portal perto da chegada permite troca de robô quando ninguém está no combate. A vitória registra os dois faróis, a insígnia do Dragão e 120 moedas no perfil de cada participante. O progresso individual e a posição da aventura solo ficam disponíveis quando a pessoa deixa a sala. O navegador pode retomar uma sala ainda ativa na mesma aba. O servidor de salas usa memória, então uma reinicialização encerra as salas abertas.
+Durante a expedição os jogadores conservam câmeras e controles próprios. O portal perto da chegada permite troca de robô quando ninguém está no combate. O Dragão ganha vida conforme o tamanho do grupo. A vitória registra os dois faróis, a insígnia do Dragão e 120 moedas no perfil de cada participante. O progresso individual e a posição da aventura solo ficam disponíveis quando a pessoa deixa a sala. O navegador pode retomar uma sala ainda ativa na mesma aba. O servidor de salas usa memória, então uma reinicialização encerra as salas abertas.
 
 ## Servir o cooperativo
 

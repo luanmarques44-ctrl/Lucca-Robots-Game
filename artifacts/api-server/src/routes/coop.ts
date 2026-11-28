@@ -8,31 +8,36 @@ const beacons = [{id:'lava-west',x:305,z:1},{id:'lava-east',x:345,z:1}];
 const dragon = {x:338,z:-26};
 const inviteLifetime = 15*60_000;
 const sessionTimeout = 90*60_000;
-const dragonMax = 1540;
+const baseDragonHealth = 1540;
+const capacity = 4;
 type Position = {x:number;y:number;z:number;yaw:number;moving:boolean};
-type Player = {token:string;role:'host'|'guest';robot:string|null;rare:boolean;seen:number;pos:Position;
+type Player = {token:string;slot:number;approved:boolean;role:'host'|'guest';robot:string|null;rare:boolean;seen:number;pos:Position;
   hp:number;hitAt:number;powerAt:number;shieldUntil:number;strike:number;warp:number;unlockAt:number};
-type Room = {id:string;code:string;expires:number;activity:number;host:Player;guest?:Player;
+type Room = {id:string;code:string;expires:number;activity:number;host:Player;guests:Player[];bossMax:number;
   stage:'waiting'|'choosing'|'playing'|'won';lit:string[];boss:number;attackAt:number;warning?:{x:number;z:number;until:number};changedPhaseAt:number};
 const rooms = new Map<string,Room>();
 const byToken = new Map<string,Room>();
 const quotas = new Map<string,{until:number;count:number}>();
+const inLobby = (room:Room) => room.stage==='waiting'||room.stage==='choosing';
+const members = (room:Room) => [room.host,...room.guests];
+
+function closeRoom(room:Room) {
+  rooms.delete(room.code);
+  for (const member of members(room)) byToken.delete(member.token);
+}
 
 function cleanup(now:number) {
-  for (const [code,room] of rooms) {
-    if (now-room.activity>sessionTimeout || (room.stage==='waiting'&&now>=room.expires)) {
-      rooms.delete(code);
-      byToken.delete(room.host.token);
-      if (room.guest) byToken.delete(room.guest.token);
-    }
+  for (const room of rooms.values()) {
+    if (now-room.activity>sessionTimeout || (room.stage==='waiting'&&now>=room.expires)) closeRoom(room);
   }
   for (const [key,quota] of quotas) if(now>=quota.until) quotas.delete(key);
 }
 const prune=setInterval(()=>cleanup(Date.now()),60_000);
 prune.unref();
-const spawn = (role:Player['role']):Position=>({x:role==='host'?299:301,y:0,z:4,yaw:Math.PI,moving:false});
-function player(role:Player['role'],now:number):Player {
-  return {role,token:randomUUID(),robot:null,rare:role==='host',seen:now,pos:spawn(role),hp:100,
+const spawn = (slot:number):Position=>({x:299+(slot%2)*2,y:0,z:4+Math.floor(slot/2)*1.7,yaw:Math.PI,moving:false});
+function player(slot:number,now:number):Player {
+  const host=slot===0;
+  return {slot,approved:host,role:host?'host':'guest',token:randomUUID(),robot:null,rare:host,seen:now,pos:spawn(slot),hp:100,
     hitAt:0,powerAt:0,shieldUntil:0,strike:0,warp:0,unlockAt:0};
 }
 function limit(req:Request, action:string, max:number) {
@@ -42,22 +47,23 @@ function limit(req:Request, action:string, max:number) {
   return ++entry.count>max;
 }
 function state(room:Room,self:Player,now:number) {
-  const other=self.role==='host'?room.guest:room.host;
-  const view=(p:Player)=>({role:p.role,robot:p.robot,online:now-p.seen<4000,pos:p.pos,hp:p.hp,
+  const view=(p:Player)=>({slot:p.slot,approved:p.approved,role:p.role,robot:p.robot,online:now-p.seen<4000,pos:p.pos,hp:p.hp,
     strike:p.strike,warp:p.warp,rare:p.rare});
-  return {id:room.id,code:room.code,expires:room.expires,stage:room.stage,me:view(self),peer:other?view(other):null,
-    lit:room.lit,boss:room.boss,bossMax:dragonMax,warning:room.warning?{x:room.warning.x,z:room.warning.z}:null, reward:room.stage==='won'?120:0};
+  const peers=members(room).filter(p=>p!==self&&(self.role==='host'||p.approved)).map(view);
+  const stage=self.approved?room.stage:'waiting';
+  return {id:room.id,code:room.code,expires:room.expires,capacity,stage,me:view(self),peers,peer:peers[0]??null,
+    lit:room.lit,boss:room.boss,bossMax:room.bossMax,warning:room.warning?{x:room.warning.x,z:room.warning.z}:null,reward:room.stage==='won'?120:0};
 }
 function near(position:Position,target:{x:number;z:number},distance:number) {
   return Math.hypot(position.x-target.x,position.z-target.z)<=distance;
 }
 function advance(room:Room,now:number) {
   if (room.stage!=='playing'||room.lit.length<2) return;
-  const party=[room.host,room.guest!];
+  const party=members(room);
   if(room.warning && now>=room.warning.until){
     for (const p of party) if(now-p.seen<4000&&p.shieldUntil<=now&&p.pos.y<1.6&&near(p.pos,room.warning,3.3)){
-      p.hp-=room.boss<=dragonMax/2?35:25;
-      if(p.hp<=0){p.hp=100;p.pos=spawn(p.role);p.warp++;}
+      p.hp-=room.boss<=room.bossMax/2?35:25;
+      if(p.hp<=0){p.hp=100;p.pos=spawn(p.slot);p.warp++;}
     }
     room.warning=undefined;
   }
@@ -66,7 +72,7 @@ function advance(room:Room,now:number) {
   if(!candidates.length) return;
   const target=candidates[Math.floor(now/100)%candidates.length];
   room.warning={x:target.pos.x,z:target.pos.z,until:now+1050};
-  room.attackAt=now+(room.boss<=dragonMax/2?2300:3200);
+  room.attackAt=now+(room.boss<=room.bossMax/2?2300:3200);
 }
 function updatePosition(p:Player, raw:unknown, elapsed:number, warp:unknown, recover:boolean) {
   if (!raw || typeof raw!=='object'||warp!==p.warp) return;
@@ -94,64 +100,73 @@ router.post('/coop',(req,res)=>{
       if(rooms.size>=2000){fail(503,'O terminal está cheio. Tente mais tarde.');return;}
       let code:string;
       do{code=String(randomInt(0,1_000_000)).padStart(6,'0');}while(rooms.has(code));
-      const host=player('host',now);
-      const room:Room={id:randomUUID(),code,expires:now+inviteLifetime,activity:now,host,stage:'waiting',lit:[],
-        boss:dragonMax,attackAt:0,changedPhaseAt:0};
+      const host=player(0,now);
+      const room:Room={id:randomUUID(),code,expires:now+inviteLifetime,activity:now,host,guests:[],stage:'waiting',lit:[],
+        bossMax:baseDragonHealth,boss:baseDragonHealth,attackAt:0,changedPhaseAt:0};
       rooms.set(code,room);byToken.set(host.token,room);
       res.json({token:host.token,room:state(room,host,now)});
       return;
     }
     const code=typeof body.code==='string'?body.code.replace('-','').trim():'';
     const room=rooms.get(code);
-    if(!room || room.stage!=='waiting' || now>=room.expires || room.guest){
+    if(!room || !inLobby(room) || now>=room.expires){
       fail(404,'Convite indisponível. Confira os seis números com o Lucca.');return;
     }
-    room.guest=player('guest',now);room.activity=now;byToken.set(room.guest.token,room);
-    res.json({token:room.guest.token,room:state(room,room.guest,now)});
+    const slot=[1,2,3].find(candidate=>!room.guests.some(guest=>guest.slot===candidate));
+    if(slot===undefined){fail(409,'A sala já tem quatro jogadores.');return;}
+    const guest=player(slot,now);
+    room.guests.push(guest);room.activity=now;byToken.set(guest.token,room);
+    res.json({token:guest.token,room:state(room,guest,now)});
     return;
   }
   const room=typeof body.token==='string' ? byToken.get(body.token):undefined;
   if(!room || now-room.activity>sessionTimeout || (room.stage==='waiting'&&now>=room.expires)){
     fail(404,'A sala terminou. Crie ou peça um novo convite.');return;
   }
-  const p=body.token===room.host.token?room.host:room.guest;
+  const p=members(room).find(member=>member.token===body.token);
   if(!p||p.token!==body.token){fail(404,'A sala terminou.');return;}
   const elapsed=now-p.seen;
   p.seen=room.activity=now;
   if(action==='leave'){
-    if(p.role==='host'||room.stage!=='waiting'){
-      rooms.delete(room.code);byToken.delete(room.host.token);
-      if(room.guest) byToken.delete(room.guest.token);
-    }else{
-      byToken.delete(p.token);room.guest=undefined;
+    if(p.role==='host')closeRoom(room);
+    else {
+      byToken.delete(p.token);
+      room.guests=room.guests.filter(guest=>guest!==p);
     }
     res.json({left:true});return;
   }
   if(action==='approve' || action==='decline'){
-    if(p.role!=='host'||!room.guest||room.stage!=='waiting'){fail(409,'Aguardando o convite do Lucca.');return;}
-    if(action==='approve') room.stage='choosing';
-    else {byToken.delete(room.guest.token);room.guest=undefined;}
+    const pending=room.guests.filter(guest=>!guest.approved);
+    const guest=body.slot===undefined&&pending.length===1?pending[0]:pending.find(member=>member.slot===body.slot);
+    if(p.role!=='host'||!guest||!inLobby(room)){fail(409,'Aguardando um convite para aprovar.');return;}
+    if(action==='approve') {guest.approved=true;room.stage='choosing';}
+    else {byToken.delete(guest.token);room.guests=room.guests.filter(member=>member!==guest);}
   }else if(action==='unlock'){
-    if(p.role!=='guest'||room.stage==='waiting'){fail(409,'O Lucca precisa aprovar sua entrada.');return;}
+    if(p.role!=='guest'||!p.approved){fail(409,'O Lucca precisa aprovar sua entrada.');return;}
     if(now<p.unlockAt){fail(429,'Espere um pouco antes de tentar de novo.');return;}
     p.unlockAt=now+1500;
     if(body.password!=='LUCCA'){fail(403,'Senha incorreta.');return;}
     p.rare=true;
   }else if(action==='choose'){
     const safe=near(p.pos,{x:300,z:0},8);
-    const battling=room.stage==='playing'&&room.lit.length===2&&[room.host,room.guest!].some(member=>near(member.pos,dragon,16));
+    const battling=room.stage==='playing'&&room.lit.length===2&&members(room).some(member=>now-member.seen<4000&&near(member.pos,dragon,16));
     if(battling){fail(409,'Terminem a luta antes de trocar de robô.');return;}
-    if(room.stage==='waiting'||(room.stage!=='choosing'&&!safe)){fail(409,'Troque de robô no portal.');return;}
+    if(!p.approved){fail(409,'O Lucca precisa aprovar sua entrada.');return;}
+    if(!inLobby(room)&&!safe){fail(409,'Troque de robô no portal.');return;}
     if(!common.includes(body.robot)&&!(p.rare&&rare.includes(body.robot))){fail(403,'Esse robô está trancado.');return;}
     p.robot=body.robot;
   }else if(action==='start'){
-    if(p.role!=='host'||room.stage!=='choosing'||!room.host.robot||!room.guest?.robot||now-room.guest.seen>=4000){
-      fail(409,'Os dois precisam escolher seus robôs e estar conectados.');return;
+    const party=members(room);
+    if(p.role!=='host'||!inLobby(room)||party.length<2||party.some(member=>!member.approved||!member.robot||now-member.seen>=4000)){
+      fail(409,'Todos precisam estar conectados e escolher seus robôs.');return;
     }
+    room.bossMax=2*Math.round(baseDragonHealth*(1+(party.length-2)*.35)/2);
+    room.boss=room.bossMax;
     room.stage='playing';room.attackAt=now+3000;
   }else if(action==='move'){
     if(room.stage==='playing'||room.stage==='won') updatePosition(p,body.pose,elapsed,body.warp,body.recover===true);
   }else if(action==='hit'){
+    if(body.kind==='shield'&&p.robot!=='cabecaDura'){fail(400,'Este robô não tem escudo.');return;}
     if(!['punch','power','shield'].includes(body.kind)){fail(400,'Golpe inválido.');return;}
     if(room.stage==='playing'&&room.lit.length===2&&now>=room.changedPhaseAt+900){
       const power=body.kind==='power';
@@ -168,8 +183,8 @@ router.post('/coop',(req,res)=>{
         if(!power) p.strike++;
         const before=room.boss;
         room.boss=Math.max(0,before-(power?58:24));
-        if(before>dragonMax/2&&room.boss<=dragonMax/2){
-          room.boss=dragonMax/2;room.changedPhaseAt=now;room.warning=undefined;room.attackAt=now+1600;
+        if(before>room.bossMax/2&&room.boss<=room.bossMax/2){
+          room.boss=room.bossMax/2;room.changedPhaseAt=now;room.warning=undefined;room.attackAt=now+1600;
         }
         if(room.boss===0){room.stage='won';room.warning=undefined;}
       }

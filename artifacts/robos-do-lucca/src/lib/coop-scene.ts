@@ -34,11 +34,11 @@ function disposeRobot(root:THREE.Group){
   for(const material of materials) material.dispose();
 }
 
-export function makePartner(scene:THREE.Scene){
+function makePartner(scene:THREE.Scene){
   const target=new THREE.Vector3();
   let model:ReturnType<typeof robotModels[ClassId]>|undefined;
   let robot:ClassId|null=null,lastStrike=0,punch=0,warp=-1;
-  return {update(peer:Room['peer'],time:number,dt:number){
+  return {update(peer:Room['peers'][number],time:number,dt:number){
     if(!peer?.robot||!peer.online){if(model)model.root.visible=false;return;}
     const {pos}=peer;
     if(!model||peer.robot!==robot){
@@ -66,5 +66,22 @@ export function makePartner(scene:THREE.Scene){
       punch:(lastStrike%2?-1:1)*punch/.22,special:0,shieldSeconds:0,thrust:false,rising:false,gliding:false,
       driving:false,running:pos.moving,shieldImpact:0,airMotion:0};
     model.animate(frame);
+  },dispose(){
+    if(model){scene.remove(model.root);disposeRobot(model.root);}
+  }};
+}
+
+export function makePartners(scene:THREE.Scene) {
+  const partners=new Map<number,ReturnType<typeof makePartner>>();
+  return {update(peers:Room['peers'],time:number,dt:number){
+    for(const [slot,partner] of partners){
+      if(peers.some(peer=>peer.slot===slot))continue;
+      partner.dispose();partners.delete(slot);
+    }
+    for(const peer of peers){
+      let partner=partners.get(peer.slot);
+      if(!partner){partner=makePartner(scene);partners.set(peer.slot,partner);}
+      partner.update(peer,time,dt);
+    }
   }};
 }

@@ -1,6 +1,6 @@
 import {FriendsTerminal} from './components/FriendsTerminal';
 import {coopApi,coopHit,friendsTerminalPoint,useCoop,type CoopFrame,type Room} from './lib/coop';
-import {makeFriendsTerminal,makePartner} from './lib/coop-scene';
+import {makeFriendsTerminal,makePartners} from './lib/coop-scene';
 import {buildWildFalls,wildLookout} from './lib/wild-falls';
 import {wildGuide,wildRegion} from './data/trail-guides-data';
 import {DiscoveryAlbum} from './components/DiscoveryAlbum';
@@ -287,7 +287,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       plaza.root.add(makeFriendsTerminal());
       plaza.solids.push({...friendsTerminalPoint,radius:.56,bottom:0,top:1.98});
     }
-    const partner=coop?makePartner(scene):null;
+    const partners=coop?makePartners(scene):null;
     const adventure = plaza ? buildAdventureWorld() : null;
     if (adventure) scene.add(adventure.root);
     const markers=adventure?buildLairMarkers():null;
@@ -766,7 +766,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
           bossTele.position.set(shared.warning.x,.07,shared.warning.z);
           (bossTele.material as THREE.MeshBasicMaterial).opacity=.44+.22*Math.sin(now*17);
         }
-        partner?.update(shared.peer,now,dt);
+        partners?.update(shared.peers,now,dt);
       }
 
       if(exploring && grounded && inp.towerAction) {
@@ -1351,7 +1351,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         : null;
       const coopTarget=shared && lairMissions[0].beacons.find(beacon=>!shared.lit.includes(beacon.id));
       const coopGuide:JourneyGuide|null=shared ? (shared.stage==='won'
-        ? {target:player.position,icon:'trophy',label:'Vitória da dupla!',cue:false,direction:false}
+        ? {target:player.position,icon:'trophy',label:'Vitória do grupo!',cue:false,direction:false}
         : coopTarget
           ? {target:lavaCrossingTarget(player.position,coopTarget),icon:'flame',label:'Acendam os dois faróis',cue:true,
             steps:{current:shared.lit.length,total:2}}
@@ -1853,8 +1853,8 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality,onCoopReward}: {onCoo
     {portalSwap&&!panel&&<button type="button" className="plaza-talk region-interact" aria-label="Trocar de robô" onClick={()=>changePanel('friends')}>
       <GameIcon name="robot" size={26}/> Trocar robô
     </button>}
-    {playingTogether&&<div className="coop-status" role="status">{friends.error||(!room.peer?.online?'Esperando o outro jogador voltar…':
-      room.stage==='won'?'Vitória da dupla! +120 moedas':'Dupla conectada')}</div>}
+    {playingTogether&&<div className="coop-status" role="status">{friends.error||(room.peers.some(peer=>!peer.online)?'Esperando alguém voltar…':
+      room.stage==='won'?'Vitória do grupo! +120 moedas':'Grupo conectado')}</div>}
     {rematchId>=0&&!mapOpen&&!panel&&!towerDialog&&!guideLine&&!hud?.bossActive&&
       <button type="button" className="plaza-talk rematch-button" onClick={()=>{inputRef.current.rematch=true;}}>
         <GameIcon name="swords" size={23}/> Revanche

@@ -17,6 +17,9 @@ export function FriendsTerminal({room,busy,error,onAction,onClose}:{
   const [copied,setCopied]=useState(false);
   useEffect(()=>{dialog.current?.showModal();},[]);
   const host=room?.me.role==='host';
+  const lobby=room?.stage==='waiting'||room?.stage==='choosing';
+  const pending=room?.peers.filter(peer=>!peer.approved)??[];
+  const ready=!!room?.me.robot&&room.peers.length>0&&room.peers.every(peer=>peer.approved&&peer.online&&peer.robot);
   const invite=room?.code.replace(/^(\d{3})(\d{3})$/,'$1-$2') ?? '';
   return <dialog ref={dialog} className="friends-terminal" aria-label="Terminal de Amigos"
     onCancel={event=>{event.preventDefault();onClose()}}
@@ -34,19 +37,22 @@ export function FriendsTerminal({room,busy,error,onAction,onClose}:{
         <button onClick={()=>onAction('create')} disabled={busy}><GameIcon name="plus" size={24}/> Criar convite</button>
         <button onClick={()=>setJoin(true)}><GameIcon name="play" size={22}/> Entrar com código</button>
       </div>}
-    </> : room.stage==='waiting' ? host ? <>
+    </> : <>
+      {host&&lobby&&<>
       <div className="friends-code"><output aria-label="Código do convite">{invite}</output>
         <button type="button" aria-label={copied?'Código copiado':'Copiar código'} onClick={async()=>{
           try{await navigator.clipboard.writeText(invite);setCopied(true);}catch{setCopied(false);}
         }}><GameIcon name={copied?'check':'copy'} size={26}/></button>
       </div>
-      <p>Convite válido por 15 minutos.</p>
-      {room.peer?.online ? <div className="friends-actions">
-        <button onClick={()=>onAction('approve')} disabled={busy}><GameIcon name="check" size={26}/> Aprovar primo</button>
-        <button onClick={()=>onAction('decline')} disabled={busy}><GameIcon name="close" size={26}/> Recusar</button>
-      </div>:<p role="status">Esperando o primo.</p>}
-    </> : <p role="status">Esperando o Lucca aprovar a entrada.</p> : <>
-      <p>{room.stage==='choosing'?'Escolha seu robô':'Trocar no portal'}</p>
+      <p>{1+room.peers.length}/{room.capacity} jogadores · Convite válido por 15 minutos</p>
+      {pending.map(peer=><div key={peer.slot} className="friends-actions friends-approval">
+        <span>Convidado {peer.slot}</span>
+        <button onClick={()=>onAction('approve',{slot:peer.slot})} disabled={busy} aria-label={`Aprovar convidado ${peer.slot}`}><GameIcon name="check" size={26}/> Aprovar</button>
+        <button onClick={()=>onAction('decline',{slot:peer.slot})} disabled={busy} aria-label={`Recusar convidado ${peer.slot}`}><GameIcon name="close" size={26}/> Recusar</button>
+      </div>)}
+      </>}
+      {!room.me.approved?<p role="status">Esperando o Lucca aprovar a entrada.</p>:<>
+      <p>{lobby?'Escolha seu robô':'Trocar no portal'}</p>
       <div className="friends-robots">
         {MENU_CHAR_ORDER.map((id:ClassId)=>{
           const rare=id==='ostronauti'||id==='magico'||id==='senhorTempo';
@@ -64,10 +70,11 @@ export function FriendsTerminal({room,busy,error,onAction,onClose}:{
           value={password} onChange={e=>setPassword(e.target.value)} autoCapitalize="characters" autoComplete="off"/></label>
         <button disabled={busy||!password}><GameIcon name="lock" size={22}/> Liberar</button>
       </form>}
-      {room.stage==='choosing'&&<p role="status">{room.peer?.robot?'O outro jogador já escolheu.':'Esperando o outro jogador escolher.'}</p>}
-      {host&&room.stage==='choosing'&&<button type="button" disabled={busy||!room.me.robot||!room.peer?.robot||!room.peer.online} onClick={()=>onAction('start')}>
-        <GameIcon name="play" size={25}/> Começar em dupla
+      {lobby&&<p role="status">{[room.me,...room.peers].filter(peer=>peer.online&&peer.robot).length} de {1+room.peers.length} prontos</p>}
+      {host&&lobby&&<button type="button" disabled={busy||!ready} onClick={()=>onAction('start')}>
+        <GameIcon name="play" size={25}/> Começar em grupo
       </button>}
+      </>}
     </>}
     {busy&&!room&&!error&&<p role="status">Conectando ao servidor de salas…</p>}
     {error&&<p role="status" className="friends-error">{error}</p>}
