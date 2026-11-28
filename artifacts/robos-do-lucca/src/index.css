@@ -64,6 +64,22 @@ input{font-family:inherit}
   cursor: pointer;
 }
 
+.plaza-talk.region-interact {
+  left: 50%;
+  right: auto;
+  bottom: max(96px, 28%);
+  min-height: 64px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+@media (orientation: portrait) {
+  .plaza-talk.region-interact { bottom: max(208px, 28%); }
+}
+
 .plaza-dialogue {
   position: absolute;
   z-index: 8;
@@ -678,6 +694,11 @@ img {
   gap: 8px;
   min-width: 50px;
   min-height: 48px;
+}
+
+.guide-dialogue-actions .guide-cache-hint {
+  min-width: 64px;
+  min-height: 64px;
 }
 
 .game-play-screen .guide-dialogue-actions .guide-continue {

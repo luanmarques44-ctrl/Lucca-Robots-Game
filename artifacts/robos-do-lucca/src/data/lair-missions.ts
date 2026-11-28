@@ -21,3 +21,8 @@ export const lairMissions = [
 export function missionCleared(mission:LairMission,lit:readonly BeaconId[]) {
   return mission.beacons.every(beacon=>lit.includes(beacon.id));
 }
+
+const lavaMission = lairMissions.find(mission=>mission.boss===0);
+export function volcanicCacheUnlocked(lit:readonly BeaconId[],defeated:readonly number[]) {
+  return defeated.includes(0) || (lavaMission!==undefined && missionCleared(lavaMission,lit));
+}

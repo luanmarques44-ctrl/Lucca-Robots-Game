@@ -42,3 +42,5 @@ Entre a ponte da Cidade Central e a Torre do Tempo, o pavimento acompanha o terr
 Os diálogos de Lumi, Tico, moradores e guias regionais mostram um ícone da tarefa e um botão para repetir a fala com a voz em português do navegador. As falas pedem ajuda e indicam a ação da etapa atual, com agradecimentos ao concluir.
 
 O Distrito Vulcânico tem margens de basalto, lava em movimento e luzes turquesa dos dois lados da ponte. A seta indica a entrada da travessia quando necessário. Ao cair, o robô volta à última margem em que pisou e fica de frente para a ponte. Os faróis acesos continuam salvos.
+
+Depois dos dois faróis, Brasa oferece uma pista falada para um baú opcional. O brilho âmbar marca o esconderijo quando o jogador se aproxima. As 60 moedas e a abertura do baú são salvas juntas.
