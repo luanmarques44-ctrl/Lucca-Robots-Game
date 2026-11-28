@@ -9,11 +9,11 @@ type LairMission = {
 };
 export const lairMissions = [
   {boss:0,region:5,label:'Acenda os dois faróis da lava',icon:'flame',color:0xffad65,
-    line:'Oi! Pode acender os dois faróis, por favor? Toque no chão junto a um de cada lado da ponte. Assim você libera o Dragão Mecânico.',
+    line:'Oi! Pode acender os dois faróis, por favor? Chegue perto de um em cada ponta da ponte.',
     unlocked:'Os dois faróis acenderam! Siga os cristais até o Dragão Mecânico.',
     beacons:[{id:'lava-west',x:305,z:1},{id:'lava-east',x:345,z:1}]},
   {boss:2,region:7,label:'Acenda os três cristais',icon:'gem',color:0xf5a4ff,
-    line:'Olá! Pode acender os três cristais do vale, por favor? Passe bem perto de cada um para liberar o Titã de Ferro.',
+    line:'Olá! Pode acender os três cristais do vale, por favor? Passe bem perto de cada um.',
     unlocked:'Os três cristais acenderam! Siga a seta até o Titã de Ferro.',
     beacons:[{id:'vale-west',x:-7,z:285},{id:'vale-center',x:15,z:284},{id:'vale-east',x:24,z:278}]},
 ] satisfies readonly LairMission[];

@@ -7,8 +7,10 @@ import { bossAvailable, lairs, type BossProgress } from '../data/regional-lairs'
 export const regionalGuides=lairs.map((site,id)=>{
   const point=portalPoint(site.region);
   const line = id===0
-    ? 'Olá! Você pode nos ajudar, por favor? Atravesse a ponte do lago de lava e siga os cristais laranja até o Dragão Mecânico.'
-    : site.hint;
+    ? 'Obrigado por acender os faróis! Siga os cristais laranja até o Dragão Mecânico.'
+    : id===2
+      ? 'Obrigado por acender os cristais! Siga a luz rosa até o Titã de Ferro.'
+      : site.hint;
   return {x:point.x-5,z:point.z+3,line,name:guideNames[id]};
 });
 export const encounterRadius=15;

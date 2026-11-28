@@ -436,7 +436,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       if (rematch) {
         addF(g.position.x,headY,g.position.z,'REVANCHE VENCIDA!','#ffcc33',true);
         playGameSound('success');
-        narrateLumi(`Você venceu a revanche! Ganhou ${reward.coins} moedas.`);
+        speakGuide(`Você venceu a revanche! Ganhou ${reward.coins} moedas.`);
         removeBoss();
         return;
       }
@@ -446,15 +446,15 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       G.inventory=[...G.inventory,rollLoot(G.level+5,true),rollLoot(G.level+5,true)];
       playGameSound('success');
       if (idx===FORTRESS_BOSS) {
-        narrateLumi('Fortaleza conquistada! Você protegeu o mundo dos robôs.');
+        speakGuide('Fortaleza conquistada! Você protegeu o mundo dos robôs.');
       } else if (portRings===port.rings.length) {
         const next=nextRegionalBoss({defeated:regional,runwayLit:true,towerRepaired:tower.stage==='done',lit:lairBeacons},player.position,pin);
         if (next>=0) pin=lairs[next].region;
         const remaining=4-countRegionalBadges(regional);
-        narrateLumi(remaining===0?'Você reuniu as quatro insígnias! A Fortaleza abriu.'
+        speakGuide(remaining===0?'Você reuniu as quatro insígnias! A Fortaleza abriu.'
           :remaining===1?'Você ganhou uma insígnia! Falta só mais uma.'
           :`Você ganhou uma insígnia! Faltam ${remaining} para abrir a Fortaleza.`);
-      } else narrateLumi('Insígnia conquistada! Os equipamentos foram para a mochila.');
+      } else speakGuide('Insígnia conquistada! Os equipamentos foram para a mochila.');
       removeBoss();
     }
     type LootDrop = {x:number; z:number; item:Item; mesh:THREE.Mesh; bobT:number};
@@ -678,7 +678,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
             playGameSound('success');
             addF(player.position.x,player.position.y+2.8,player.position.z,'+'+result.coins+' moedas','#ffdb72',true);
             pin=port.region;
-            narrateLumi('Você ganhou '+result.coins+' moedas! O Porto Espacial está marcado no mapa.');
+            speakGuide('Você ganhou '+result.coins+' moedas! O Porto Espacial está marcado no mapa.');
           }
           checkpoint(true);
         }
@@ -849,7 +849,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
             playGameSound('portal',.75);
             addF(player.position.x,player.position.y+3.2,player.position.z,'Portal aceso!', '#ffdb72',true);
             if(nearPortal===1) {
-              narrateLumi('Você encontrou a Torre do Tempo! Siga a seta para falar com o Tico.');
+              speakGuide('Você encontrou a Torre do Tempo! Siga a seta para falar com o Tico.');
             }
             lastPositionTime=-Infinity;
           }
@@ -907,7 +907,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
             const complete=missionCleared(task,lairBeacons);
             playGameSound(complete?'success':'collect');
             addF(beacon.x,2.4,beacon.z,complete?'CHEFÃO LIBERADO!':'ACESO!', '#ffe496',true);
-            if (complete) {pin=task.region;narrateLumi(task.unlocked);}
+            if (complete) {pin=task.region;speakGuide(task.unlocked);}
           }
         }
         regionalBeacons?.update(player.position.x,player.position.z,lairBeacons,exploring,now);
@@ -917,11 +917,11 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
             tower=collectGear(tower,gear);
             playGameSound('collect');
             addF(player.position.x,2.5,player.position.z,tower.gears.length+'/'+quest.gears.length,'#ffdb72',true);
-            if(tower.stage==='turnIn')narrateLumi('Três engrenagens! Volte para o Tico.');
+            if(tower.stage==='turnIn')speakGuide('Três engrenagens! Volte para o Tico.');
           }
         }
         const atPort=exploring&&regionAt(player.position.x,player.position.z)===port.region&&tower.stage==='done';
-        if(atPort&&!enteredPort&&portRings===0)narrateLumi(port.instructions);
+        if(atPort&&!enteredPort&&portRings===0)speakGuide(port.instructions);
         enteredPort=atPort;
         const ring=port.rings[portRings];
         if(atPort&&(jetUsed||airborneBoost)&&ring&&crossesFlightRing(lastPortPosition,player.position,ring)){
@@ -933,9 +933,9 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
             const next=nextRegionalBoss({defeated:regional,runwayLit:true,towerRepaired:true,lit:lairBeacons},player.position,pin);
             if (next>=0) pin=lairs[next].region;
             const destination=next===PORT_BOSS?' Siga a seta até o Rei dos Raios.':' Siga a seta para continuar.';
-            narrateLumi('Pista acesa! Você ganhou '+port.reward+' moedas.'+(next>=0?destination:''));
+            speakGuide('Pista acesa! Você ganhou '+port.reward+' moedas.'+(next>=0?destination:''));
           }else{
-            narrateLumi('Anel aceso! Pouse antes de saltar para o próximo.');
+            speakGuide('Anel aceso! Pouse antes de saltar para o próximo.');
           }
         }
         portScene?.update(portRings,now,atPort);
@@ -1393,11 +1393,11 @@ function Picker({ onPick, onBack }: { onPick: (id: ClassId) => void; onBack: () 
 }
 
 const lumiLines = {
-  arrival: 'Oi! Você pode me ajudar, por favor? A célula caiu ali no alto. Pule e toque no botão de pulo de novo no ar.',
-  return: 'Obrigada por trazer a célula! Vamos acender o farol juntos?',
+  arrival: 'Oi! Pode buscar a célula lá no alto, por favor? Pule e toque de novo no ar.',
+  return: 'Obrigada pela célula! Vamos acender o farol?',
 };
 const canNarrate = () => typeof window.SpeechSynthesisUtterance === 'function' && !!window.speechSynthesis;
-function narrateLumi(line: string) {
+function speakGuide(line: string) {
   if (!canNarrate()) return;
   window.speechSynthesis.cancel();
   if (window.speechSynthesis.paused) window.speechSynthesis.resume();
@@ -1405,6 +1405,23 @@ function narrateLumi(line: string) {
   speech.lang = 'pt-BR';
   speech.rate = 0.9;
   window.speechSynthesis.speak(speech);
+}
+
+function GuideDialogue({name,line,icon,action,onContinue}: {
+  name:string; line:string; icon:IconName; action:string; onContinue:()=>void;
+}) {
+  return <section className="plaza-dialogue guide-dialogue" role="dialog" aria-label={`Conversa com ${name}`}>
+    <span className="guide-dialogue-icon"><GameIcon name={icon} size={30}/></span>
+    <div className="guide-dialogue-copy"><strong>{name}</strong><p>{line}</p></div>
+    <div className="guide-dialogue-actions">
+      {canNarrate()&&<button type="button" className="game-toolbar-button guide-listen"
+        aria-label={`Ouvir ${name} de novo`} onClick={()=>speakGuide(line)}><GameIcon name="volume" size={26}/></button>}
+      <button type="button" className="game-toolbar-button guide-continue" aria-label={action} onClick={()=>{
+        if(canNarrate())window.speechSynthesis.cancel();
+        onContinue();
+      }}><GameIcon name="play" size={24}/><span>{action}</span></button>
+    </div>
+  </section>;
 }
 
 function SessionDialog({mode,quality,effectsEnabled,onQuality,onSound,onResume,onExit}:{
@@ -1457,7 +1474,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   const [celebrationDismissed, setCelebrationDismissed] = useState(profile.world.stage==="lit");
   const [mapOpen,setMapOpen]=useState(false);
   const [towerDialog,setTowerDialog]=useState(false);
-  const [guideLine,setGuideLine]=useState<({name:string;line:string})|null>(null);
+  const [guideLine,setGuideLine]=useState<{name:string;line:string;icon:IconName}|null>(null);
   const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; x:number;z:number;regionalGuide:number;resident:number;rematch:number;nearPortal:number;nearGuide:boolean;nearChest:boolean;airborne:boolean;airSpent:boolean;guide:JourneyGuide|null;guideHeading:ReturnType<typeof getGuideHeading>|null; talking: boolean; canTalk: boolean } | undefined : undefined;
   function changePanel(open:SessionPanel) {
     const input=inputRef.current;
@@ -1498,14 +1515,15 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   function openTowerDialog() {
     Object.assign(inputRef.current,{readingTower:true,mx:0,my:0,lookDX:0,lookDY:0,jump:0,keys:{}});
     setTowerDialog(true);
-    narrateLumi(towerLine);
+    speakGuide(towerLine);
   }
   const from=plazaHud?.nearPortal ?? -1;
   const dest=from===4 || (pin!==from && portals.includes(pin)) ? pin : 4;
   const canTravel=exploring && from>=0 && dest!==from && portals.includes(dest);
   const rematchId=plazaHud?.rematch??-1;
+  const canOpenTowerChest=plazaHud?.nearChest&&tower.stage==='chest';
   const resident=trailGuides[plazaHud?.resident??-1];
-  const showResident=resident&&!canTravel&&rematchId<0&&!plazaHud?.nearGuide&&!plazaHud?.nearChest&&
+  const showResident=resident&&!canTravel&&rematchId<0&&!plazaHud?.nearGuide&&!canOpenTowerChest&&
     (plazaHud?.regionalGuide??-1)<0&&!plazaHud?.canTalk&&!plazaHud?.talking&&!hud?.bossActive;
   const currentRegion=exploring?regionAt(plazaHud.x,plazaHud.z):null;
   const regionalBoss=lairs.findIndex(lair=>lair.region===currentRegion);
@@ -1559,54 +1577,59 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     {showResident&&!mapOpen&&!panel&&!guideLine&&!towerDialog&&!celebrating&&
       <button type="button" className="plaza-talk" onClick={()=>{
         Object.assign(inputRef.current,{readingTower:true,keys:{},mx:0,my:0,jump:0});
-        setGuideLine(resident);narrateLumi(resident.line);
+        setGuideLine(resident);speakGuide(resident.line);
       }}><GameIcon name="speech" size={22}/> Falar com {resident.name}</button>}
-    {rematchId<0&&canTravel&&!towerDialog&&!mapOpen&&!guideLine&&plazaHud.regionalGuide<0&&<button className="plaza-talk" onClick={()=>{inputRef.current.travel=true;narrateLumi('Vamos para '+regionNames[dest]);}}><GameIcon name="orbit"/> {regionNames[dest]}</button>}
+    {rematchId<0&&canTravel&&!towerDialog&&!mapOpen&&!panel&&!guideLine&&!plazaHud.nearGuide&&!canOpenTowerChest&&plazaHud.regionalGuide<0&&<button className="plaza-talk" onClick={()=>{inputRef.current.travel=true;speakGuide('Vamos para '+regionNames[dest]);}}><GameIcon name="orbit"/> {regionNames[dest]}</button>}
     {!mapOpen&&!panel&&!guideLine&&!towerDialog&&!plazaHud?.talking&&!celebrating&&<Controls inputRef={inputRef} hud={hud} clsId={clsId} plazaMode={plazaMode} exploring={exploring}/>}
-    {exploring&&!mapOpen&&!towerDialog&&plazaHud.nearGuide&&!(plazaHud.nearChest&&tower.stage==='chest')&&
+    {exploring&&!mapOpen&&!panel&&!towerDialog&&!guideLine&&plazaHud.nearGuide&&!canOpenTowerChest&&
       <button className="plaza-talk" onClick={openTowerDialog}><GameIcon name="speech" size={22}/> Falar com Tico</button>}
-    {exploring&&!mapOpen&&!towerDialog&&plazaHud.nearChest&&tower.stage==='chest'&&
+    {exploring&&!mapOpen&&!panel&&!towerDialog&&!guideLine&&canOpenTowerChest&&
       <button className="plaza-talk" onClick={()=>{inputRef.current.towerAction='chest';}}><GameIcon name="backpack" size={22}/> Abrir baú</button>}
-    {exploring&&!mapOpen&&!towerDialog&&!guideLine&&!hud?.bossActive&&plazaHud.regionalGuide>=0&&
+    {exploring&&!mapOpen&&!panel&&!towerDialog&&!guideLine&&!plazaHud.nearGuide&&!canOpenTowerChest&&!hud?.bossActive&&plazaHud.regionalGuide>=0&&
       <button className="plaza-talk" onClick={()=>{
         const id=plazaHud.regionalGuide;
         const guide=regionalGuides[id];
         const mission=lairMissions.find(task=>task.boss===id);
         let line=mission&&!missionCleared(mission,profile.world.lairBeacons)?mission.line:guide.line;
-        if (profile.bossProgress.regional.includes(id)) line='Obrigado por ajudar! O caminho ficou seguro.';
-        else if (id===PORT_BOSS && profile.world.portRings<port.rings.length) line=port.instructions;
-        else if (id===FORTRESS_BOSS && countRegionalBadges(profile.bossProgress.regional)===4) {
-          line='Você trouxe as quatro insígnias! A entrada da Fortaleza está aberta.';
+        let icon:IconName=mission?.icon??lairs[id].icon;
+        if (profile.bossProgress.regional.includes(id)) {
+          line='Obrigado por ajudar! O caminho ficou seguro.';
+          icon='check';
+        } else if (id===PORT_BOSS) {
+          if (profile.world.portRings<port.rings.length) {
+            line=port.instructions;
+            icon='rocket';
+          } else {
+            line='Obrigado por acender a pista! Siga a luz azul até o Rei dos Raios.';
+          }
+        } else if (id===3 && tower.stage!=='done') {
+          line='Oi! Pode ajudar o Tico a consertar o relógio, por favor? Siga a luz até ele.';
+          icon='settings';
+        } else if (id===FORTRESS_BOSS && countRegionalBadges(profile.bossProgress.regional)===4) {
+          line='Obrigado pelas quatro insígnias! A entrada da Fortaleza está aberta.';
+        } else if (id===FORTRESS_BOSS) {
+          line='Oi! Pode trazer as quatro insígnias, por favor? Elas abrem a Fortaleza.';
         }
         Object.assign(inputRef.current,{readingTower:true,keys:{},mx:0,my:0,jump:0});
-        setGuideLine({...guide,line});narrateLumi(line);
+        setGuideLine({name:guide.name,line,icon});speakGuide(line);
       }}><GameIcon name="speech" size={22}/> Conversar</button>}
-    {guideLine&&<section className="plaza-dialogue" role="dialog" aria-label="Conversa com o guia">
-      <strong>{guideLine.name}</strong><p>{guideLine.line}</p>
-      <button className="game-toolbar-button" aria-label="Ouvir guia" onClick={()=>narrateLumi(guideLine.line)}><GameIcon name="volume" size={22}/></button>{' '}
-      <button className="game-toolbar-button" onClick={()=>{inputRef.current.readingTower=false;setGuideLine(null);}}>Continuar</button>
-    </section>}
-    {towerDialog&&<section className="plaza-dialogue" role="dialog" aria-label="Conversa com Tico">
-      <strong>{quest.npc} · {quest.title}</strong><p>{towerLine}</p>
-      <button className="game-toolbar-button" aria-label="Ouvir Tico de novo" onClick={()=>narrateLumi(towerLine)}><GameIcon name="volume" size={22}/></button>{' '}
-      <button className="game-toolbar-button" onClick={()=>{
+    {guideLine&&<GuideDialogue {...guideLine} action="Continuar" onContinue={()=>{
+      inputRef.current.readingTower=false;
+      setGuideLine(null);
+    }}/>}
+    {towerDialog&&<GuideDialogue name={quest.npc} line={towerLine}
+      icon={tower.stage==='turnIn'||tower.stage==='chest'?'backpack':tower.stage==='done'?'check':'settings'}
+      action={tower.stage==='offer'?'Vamos lá':tower.stage==='turnIn'?'Entregar engrenagens':'Continuar'} onContinue={()=>{
         inputRef.current.readingTower=false;
         inputRef.current.towerAction='guide';
-        if(canNarrate())window.speechSynthesis.cancel();
         setTowerDialog(false);
-      }}><GameIcon name="check"/> {tower.stage==='offer'?'Vamos lá':tower.stage==='turnIn'?'Entregar engrenagens':'Continuar'}</button>
-    </section>}
-    {plazaHud?.canTalk&&!plazaHud.talking&&(plazaHud.stage==='arrival'||plazaHud.stage==='return')&&
-      <button className="plaza-talk" onClick={()=>{inputRef.current.mx=0;inputRef.current.my=0;inputRef.current.interact=true;narrateLumi(dialogue);}}><GameIcon name="speech" size={22}/> Conversar</button>}
-    {plazaHud?.talking&&<section className="plaza-dialogue" aria-label="Conversa com Lumi">
-      <strong>Lumi</strong>
-      <p>{dialogue}</p>
-      {canNarrate()&&<button className="game-toolbar-button" aria-label="Ouvir Lumi de novo" onClick={()=>narrateLumi(dialogue)}>
-        <GameIcon name="volume" size={22}/>
-      </button>}
-      {' '}
-      <button className="game-toolbar-button" onClick={()=>{inputRef.current.continueDialogue=true;if(canNarrate())window.speechSynthesis.cancel();}}><GameIcon name={plazaHud.stage==='arrival'?(clsId==='ostronauti'?'rocket':'up'):'bolt'}/> {plazaHud.stage==='arrival'?'Vamos lá':'Acender farol'}</button>
-    </section>}
+      }}/>}
+    {plazaHud?.canTalk&&!plazaHud.talking&&!panel&&!guideLine&&(plazaHud.stage==='arrival'||plazaHud.stage==='return')&&
+      <button className="plaza-talk" onClick={()=>{inputRef.current.mx=0;inputRef.current.my=0;inputRef.current.interact=true;speakGuide(dialogue);}}><GameIcon name="speech" size={22}/> Conversar</button>}
+    {plazaHud?.talking&&<GuideDialogue name="Lumi" line={dialogue}
+      icon={plazaHud.stage==='arrival'?(clsId==='ostronauti'?'rocket':'up'):'bolt'}
+      action={plazaHud.stage==='arrival'?'Vamos lá':'Acender farol'}
+      onContinue={()=>{inputRef.current.continueDialogue=true;}}/>}
     {celebrating&&<section className="plaza-dialogue plaza-finish" aria-label="Missão concluída" role="status">
       <strong><GameIcon name="check"/> Missão concluída</strong>
       <p>As luzes mostram o caminho até a Torre do Tempo. Encontre o portal para voltar!</p>
@@ -1614,7 +1637,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
         <button className="game-toolbar-button" onClick={()=>{
           inputRef.current.dismissedCelebration=true;
           setCelebrationDismissed(true);
-          narrateLumi(clsId==='ostronauti'
+          speakGuide(clsId==='ostronauti'
             ? 'Siga as luzes até a Torre do Tempo! Na rampa, toque no foguete duas vezes para planar.'
             : 'Siga as luzes até a Torre do Tempo! Toque no pulo de novo no ar para usar o seu impulso.');
         }}><GameIcon name="clock"/> Encontrar a torre</button>

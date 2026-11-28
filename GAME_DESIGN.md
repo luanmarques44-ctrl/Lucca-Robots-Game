@@ -38,3 +38,5 @@ Os moradores do caminho oferecem avisos curtos com indicação por ícone. Patru
 O Dragão Mecânico exige acender os dois faróis da ponte de lava. O Titã de Ferro exige acender os três cristais do vale. O Devorador do Tempo exige o baú concluído do Tico, o Rei dos Raios exige os três anéis da pista e a Fortaleza exige as quatro insígnias. As ativações são salvas conforme acontecem. A segunda fase dos chefes começa na metade da vida, com um breve aviso antes de receberem novos golpes.
 
 Entre a ponte da Cidade Central e a Torre do Tempo, o pavimento acompanha o terreno. Postes e árvores marcam as curvas, a margem da lagoa tem uma faixa de areia e vegetação, e a arcada identifica a chegada à Torre.
+
+Os diálogos de Lumi, Tico, moradores e guias regionais mostram um ícone da tarefa e um botão para repetir a fala com a voz em português do navegador. As falas pedem ajuda e indicam a ação da etapa atual, com agradecimentos ao concluir.
