@@ -40,6 +40,7 @@ const newWorld = (): z.infer<typeof world> => world.parse({scene:'plaza',stage:'
 const schema = z.object({
   schemaVersion:z.literal(3), userId:z.string(), nickname:z.string().max(20), isGuest:z.boolean(), provider:z.string(),
   createdAt:count, lastSavedAt:count, level:count.min(1), xp:count, coins:count, gems:count, energy:count,
+  coopRewards:z.array(z.string().uuid()).default([]),
   selectedRobot:robot, unlockedRobots:z.array(robot), inventory:z.array(item),
   equipped:z.object({arma:item.nullable(),armadura:item.nullable()}),
   missions:z.object({currentIdx:count, completed:z.array(z.string()), kills:count, items:count, visited:z.array(z.string())}),
@@ -52,7 +53,7 @@ export type SavedRun = Pick<Profile, 'coins'|'level'|'xp'|'inventory'|'equipped'
 export function newProfile(): Profile {
   const now = Date.now();
   return {schemaVersion:3,userId:'guest_'+crypto.randomUUID(),nickname:'Lucca',isGuest:true,provider:'guest',
-    createdAt:now,lastSavedAt:now,level:1,xp:0,coins:0,gems:5,energy:30,selectedRobot:'ostronauti',
+    createdAt:now,lastSavedAt:now,level:1,xp:0,coins:0,gems:5,energy:30,coopRewards:[],selectedRobot:'ostronauti',
     unlockedRobots:[...robot.options],inventory:[],equipped:{arma:null,armadura:null},
     missions:{currentIdx:0,completed:[],kills:0,items:0,visited:['centro']},currentZone:'centro',
     bossProgress:{defeatedIdx:-1,regional:[]},world:newWorld(),quality:'auto'};

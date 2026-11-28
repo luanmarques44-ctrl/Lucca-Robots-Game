@@ -1,12 +1,12 @@
 import {
-  ArrowLeft, ArrowUp, Backpack, BookOpen, Bomb, Bot, Building2, Check, CircleAlert, Clock, Coins, Eclipse,
+  ArrowLeft, ArrowUp, Backpack, BookOpen, Bomb, Bot, Building2, Check, CircleAlert, Clock, Coins, Copy, Eclipse, Monitor, Plus,
   Atom, Flame, Gem, HandFist, Hammer, Lock, LogOut, Map, MessageCircle, Mountain, Orbit, PackageOpen, Pause,
   Play, Rocket, Save, Settings, Shield, Skull, Sparkles, Star, Swords, Trash2,
   TrendingDown, Trophy, Volume2, VolumeX, Wind, X, Zap, Leaf, type LucideIcon,
 } from 'lucide-react';
 
 const icons = {
-  album: BookOpen, backpack: Backpack, chest: PackageOpen, bomb: Bomb, bot: Bot, robot: Bot, city: Building2, check: Check,
+  computer: Monitor, copy: Copy, plus: Plus, album: BookOpen, backpack: Backpack, chest: PackageOpen, bomb: Bomb, bot: Bot, robot: Bot, city: Building2, check: Check,
   warning: CircleAlert, clock: Clock, coins: Coins, swirl: Eclipse,
   impact: Atom, flame: Flame, gem: Gem, fist: HandFist, hammer: Hammer,
   lock: Lock, exit: LogOut, map: Map, speech: MessageCircle, mountain: Mountain, orbit: Orbit, pause: Pause,

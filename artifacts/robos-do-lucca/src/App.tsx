@@ -1,3 +1,6 @@
+import {FriendsTerminal} from './components/FriendsTerminal';
+import {coopApi,coopHit,friendsTerminalPoint,useCoop,type CoopFrame,type Room} from './lib/coop';
+import {makeFriendsTerminal,makePartner} from './lib/coop-scene';
 import {buildWildFalls,wildLookout} from './lib/wild-falls';
 import {wildGuide,wildRegion} from './data/trail-guides-data';
 import {DiscoveryAlbum} from './components/DiscoveryAlbum';
@@ -19,7 +22,7 @@ import {buildPortQuest,crossesFlightRing} from './lib/port-quest';
 import quest from './data/tower-quest.json';
 import {actAtTower, buildTowerQuest, collectGear} from './lib/tower-quest';
 import {buildCityLagoon, bridgeFloor} from './lib/city-lagoon';
-import {buildVolcanicLake, lavaAudibleDistance, lavaBanks, lavaBridgeFloor, lavaShoreReached, nearestLavaBank, touchesLava} from './lib/volcanic-lake';
+import {buildVolcanicLake, lavaAudibleDistance, lavaBanks, lavaBridgeFloor, lavaCrossingTarget, lavaShoreReached, nearestLavaBank, touchesLava} from './lib/volcanic-lake';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {coastalSky} from './lib/coastal-sky';
 import { AdventureMap, regionNames } from './components/AdventureMap';
@@ -57,7 +60,7 @@ const CLASSES = {
 const coinFormat = new Intl.NumberFormat('pt-BR');
 const BAG_CAPACITY = 24;
 type InventoryAction = { type:'equip'|'sell'; uid:string };
-type SessionPanel = 'pause' | 'settings' | 'inventory' | 'album' | null;
+type SessionPanel = 'pause' | 'settings' | 'inventory' | 'album' | 'friends' | null;
 
 const RARITIES=[
   {id:"comum",name:"Comum",color:0xcccccc,hex:"#cccccc",w:55,m:1},
@@ -209,7 +212,7 @@ function makeTowerTex(){const cv=document.createElement('canvas');cv.width=64;cv
 function makeWaterTex(){const cv=document.createElement('canvas');cv.width=32;cv.height=64;const x=cv.getContext('2d')!;x.fillStyle='#bfe8ff';x.fillRect(0,0,32,64);for(let i=0;i<40;i++){x.fillStyle=`rgba(255,255,255,${0.2+Math.random()*0.4})`;x.fillRect(Math.random()*32,Math.random()*64,1+Math.random()*2,4+Math.random()*10);}const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;}
 function makeGlowSprite(color: string){const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d')!;const g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,color);g.addColorStop(0.4,color.replace(')',',0.5)').replace('rgb','rgba'));g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(cv);}
 
-function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,progress,onProgress}: {progress: React.MutableRefObject<SavedRun>, onProgress: (run: SavedRun)=>void, plazaMode: boolean, clsId: ClassId, inputRef: React.MutableRefObject<any>, hudRef: React.MutableRefObject<any>, overlayRef: React.MutableRefObject<HTMLCanvasElement|null>, sizeRef: React.MutableRefObject<{w:number,h:number}>, qualityRef: React.MutableRefObject<Quality>}){
+function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,progress,onProgress,coop}: {coop?:React.MutableRefObject<CoopFrame>;progress: React.MutableRefObject<SavedRun>, onProgress: (run: SavedRun)=>void, plazaMode: boolean, clsId: ClassId, inputRef: React.MutableRefObject<any>, hudRef: React.MutableRefObject<any>, overlayRef: React.MutableRefObject<HTMLCanvasElement|null>, sizeRef: React.MutableRefObject<{w:number,h:number}>, qualityRef: React.MutableRefObject<Quality>}){
   const mountRef=useRef<HTMLDivElement>(null);
   useEffect(()=>{
     const mount=mountRef.current!,W=mount.clientWidth,H=mount.clientHeight;
@@ -280,11 +283,18 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       batchRigidPieces(world,fixed);
     }
     const plaza = plazaMode ? buildLighthousePlaza() : null;
+    if (coopApi && plaza && !coop) {
+      plaza.root.add(makeFriendsTerminal());
+      plaza.solids.push({...friendsTerminalPoint,radius:.56,bottom:0,top:1.98});
+    }
+    const partner=coop?makePartner(scene):null;
     const adventure = plaza ? buildAdventureWorld() : null;
     if (adventure) scene.add(adventure.root);
     const markers=adventure?buildLairMarkers():null;
     if(markers)scene.add(markers.root);
     let regional=saved.bossProgress.regional;
+    const coopStart=coop?.current.room;
+    let lastWarp=coopStart?.me.warp??0, hadConnection=true;
     const towerScene=adventure?buildTowerQuest():null;
     if(towerScene)scene.add(towerScene.root);
     let tower=saved.world.tower;
@@ -351,7 +361,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     lastSupportY=restored.y;
     let lavaBank=nearestLavaBank(restored.x), nextLavaSound=0;
     if (!plaza && obstacles.some(o=>Math.hypot(player.position.x-o.x,player.position.z-o.z)<o.r+0.72)) player.position.set(0,0,14);
-    player.rotation.y=Math.PI;scene.add(player);
+    player.rotation.y=coopStart?.me.pos.yaw??Math.PI;scene.add(player);
     const eCols=[0xaa5533,0x6644aa,0xaa4422,0x44aa66,0x8866aa,0xcc4422,0x4488cc];
     type Patrol = {x:number; z:number; tint:number; guard?:boolean};
     type Enemy = {
@@ -434,6 +444,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       bProj.push({mesh:m,vx:Math.sin(direction)*speed,vz:Math.cos(direction)*speed,t:3});
     }
     function hitBoss(rawDamage:number) {
+      if (coop) return;
       if (!boss?.active) return;
       const now=clock.elapsedTime;
       if (now<boss.nextHit || now<boss.phaseReady) return;
@@ -532,6 +543,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
 
     let lastPositionTime = 0;
     function checkpoint(forcePosition = false) {
+      if (coop) return;
       const last = progress.current;
       let point = last.world[sceneKey];
       const at = performance.now();
@@ -597,13 +609,14 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       spawnLoot(e.g.position.x,e.g.position.z,G.level,!!e.home);
       checkMission();
     }
-    function doBasic(){playGameSound('swing',.62,punchSide===1?.96:1.08);punchSide *= -1; punchAnimation = 0.22;const f=pFwd();for(const e of enemies){if(!activeEnemy(e)||Math.abs(player.position.y-e.g.position.y)>2.1)continue;const dx=e.g.position.x-player.position.x,dz=e.g.position.z-player.position.z,d=Math.hypot(dx,dz);if(d<3.1){const dot=(dx/d)*f.x+(dz/d)*f.z;if(dot>0.15||d<1.6){const at=G.atk+(G.equipped.arma?.atk||0);hitEnemy(e,Math.round(at*(0.88+Math.random()*0.3)));}}}if(boss&&boss.active){const dx=boss.g.position.x-player.position.x,dz=boss.g.position.z-player.position.z,d=Math.hypot(dx,dz);if(d<5&&Math.abs(player.position.y-boss.g.position.y)<2.5){const at=G.atk+(G.equipped.arma?.atk||0);hitBoss(Math.round(at*(0.88+Math.random()*0.3)));}}}
+    function doBasic(){if(coop&&boss?.active)coopHit(coop.current,'punch');playGameSound('swing',.62,punchSide===1?.96:1.08);punchSide *= -1; punchAnimation = 0.22;const f=pFwd();for(const e of enemies){if(!activeEnemy(e)||Math.abs(player.position.y-e.g.position.y)>2.1)continue;const dx=e.g.position.x-player.position.x,dz=e.g.position.z-player.position.z,d=Math.hypot(dx,dz);if(d<3.1){const dot=(dx/d)*f.x+(dz/d)*f.z;if(dot>0.15||d<1.6){const at=G.atk+(G.equipped.arma?.atk||0);hitEnemy(e,Math.round(at*(0.88+Math.random()*0.3)));}}}if(boss&&boss.active){const dx=boss.g.position.x-player.position.x,dz=boss.g.position.z-player.position.z,d=Math.hypot(dx,dz);if(d<5&&Math.abs(player.position.y-boss.g.position.y)<2.5){const at=G.atk+(G.equipped.arma?.atk||0);hitBoss(Math.round(at*(0.88+Math.random()*0.3)));}}}
     function activateShield(){
       if(cds.s1>0 || G.mp<hardheadShield.energy)return;
       G.mp-=hardheadShield.energy;
       cds.s1=hardheadShield.cooldown;
       shieldSeconds=hardheadShield.duration;
       playGameSound('shield');
+      if(coop)coopHit(coop.current,'shield');
     }
     function receiveDamage(amount:number){
       const damage=hardheadDamage(amount,shieldSeconds);
@@ -634,7 +647,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       if(boss?.active&&Math.abs(pos.y-boss.g.position.y)<3.8&&inRange(boss.g.position)){
         if(attack.shape==='orb')visualReach=Math.hypot(boss.g.position.x-pos.x,boss.g.position.z-pos.z);
         if(attack.slow)slowUntil=clock.elapsedTime+attack.slow;
-        hitBoss(damage);
+        if(coop)coopHit(coop.current,'power');else hitBoss(damage);
       }
       for(const enemy of enemies){
         if(activeEnemy(enemy)&&Math.abs(pos.y-enemy.g.position.y)<3.5&&inRange(enemy.g.position)){
@@ -711,6 +724,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         }
       }
       if (inp.mapOpen || inp.readingTower || inp.panel) {
+        if(coop?.current.pose)coop.current.pose.moving=false;
         previousFrame=0;
         batteryTarget=0;
         checkpoint();
@@ -729,6 +743,32 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       clock.elapsedTime += dt;
       frameN++;
       const now=clock.elapsedTime,keys=inp.keys;
+      const shared=coop?.current.room;
+      if (shared) {
+        G.hp=shared.me.hp;G.maxHp=100;
+        const connected=coop!.current.connected;
+        if (lastWarp!==shared.me.warp || (connected&&!hadConnection)) {
+          lastWarp=shared.me.warp;
+          player.position.set(shared.me.pos.x,shared.me.pos.y,shared.me.pos.z);
+          camAnchor.copy(player.position);
+          vy=0;grounded=true;jetTime=0;jetUsed=false;gliding=false;dashTime=0;
+        }
+        hadConnection=connected;
+        if(shared.lit.length>lairBeacons.length){
+          lairBeacons=shared.lit;
+          playGameSound(shared.lit.length===2?'success':'collect');
+        }
+        if(shared.lit.length===2&&shared.stage==='playing'&&!boss) summonBoss(0,lairs[0]);
+        if(shared.stage==='won'&&boss){removeBoss();playGameSound('success');}
+        if(boss){boss.hp=shared.boss;boss.maxHp=shared.bossMax;boss.phase=shared.boss<=shared.bossMax/2?2:1;}
+        bossTele.visible=!!shared.warning;
+        if(shared.warning){
+          bossTele.position.set(shared.warning.x,.07,shared.warning.z);
+          (bossTele.material as THREE.MeshBasicMaterial).opacity=.44+.22*Math.sin(now*17);
+        }
+        partner?.update(shared.peer,now,dt);
+      }
+
       if(exploring && grounded && inp.towerAction) {
         const action:'guide'|'chest'=inp.towerAction;
         if(near(quest[action],2.55)){
@@ -753,7 +793,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         }
       }
       inp.startSideQuest=null;
-      const cacheAvailable=exploring && volcanicCacheUnlocked(lairBeacons,regional);
+      const cacheAvailable=!coop && exploring && volcanicCacheUnlocked(lairBeacons,regional);
       if (inp.openVolcanicCache && cacheAvailable && !lavaChestOpened && !boss && grounded && near(volcanicCachePoint,2)) {
         lavaChestOpened=true;
         G.zen+=volcanicCacheReward;
@@ -777,7 +817,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
           lastPositionTime=-Infinity;
         }
       }
-      if(exploring){
+      if(exploring&&!coop){
         const {x,z}=player.position;
         if(boss&&Math.hypot(x-boss.location.x,z-boss.location.z)>retreatRadius)removeBoss();
         const battles={defeated:regional,runwayLit:portRings===port.rings.length,towerRepaired:tower.stage==='done',lit:lairBeacons};
@@ -810,7 +850,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       shieldSeconds=Math.max(0,shieldSeconds-dt);
       shieldImpact=Math.max(0,shieldImpact-dt*4.5);
       punchAnimation=Math.max(0,punchAnimation-dt);cds.s1=Math.max(0,cds.s1-dt);cds.s2=Math.max(0,cds.s2-dt);
-      G.mp=Math.min(G.maxMp,G.mp+G.maxMp*0.07*dt);if(!boss?.active)G.hp=Math.min(G.maxHp,G.hp+G.maxHp*0.012*dt);
+      G.mp=Math.min(G.maxMp,G.mp+G.maxMp*0.07*dt);if(!coop&&!boss?.active)G.hp=Math.min(G.maxHp,G.hp+G.maxHp*0.012*dt);
       if (plaza) {
         const near = Math.hypot(player.position.x - plaza.npc.x, player.position.z - plaza.npc.z) < 2.7;
         if (inp.interact && near && grounded && (plazaStage === 'arrival' || plazaStage === 'return')) talking = true;
@@ -823,8 +863,8 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         inp.continueDialogue = false;
       }
       let mx2=inp.mx,my2=inp.my;if(keys['w'])my2=-1;if(keys['s'])my2=1;if(keys['a'])mx2=-1;if(keys['d'])mx2=1;
-      const celebrating = plazaMode && plazaStage === 'lit' && !inp.dismissedCelebration;
-      if (talking || celebrating || inp.mapOpen) {
+      const celebrating = !coop && plazaMode && plazaStage === 'lit' && !inp.dismissedCelebration;
+      if (talking || celebrating || inp.mapOpen || (coop&&!coop.current.connected)) {
         mx2 = my2 = 0;
         inp.jump = 0;
       }
@@ -929,6 +969,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
             dashTime=0;
             lastPositionTime=-Infinity;
             addF(bank.x,2.9,bank.z,'Siga as luzes da ponte!','#ffba6b',true);
+            if(coop)coop.current.recover={x:bank.x,y:0,z:bank.z,yaw:player.rotation.y,moving:false};
           }
           const region=String(regionAt(player.position.x,player.position.z));
           if(!explored.includes(region)) explored=[...explored,region];
@@ -988,7 +1029,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
           plazaStage = 'return';
           playGameSound('collect');
         }
-        if (exploring && grounded && !fellIntoLava) {
+        if (!coop && exploring && grounded && !fellIntoLava) {
           const task=lairMissions.find(mission=>mission.region===regionAt(player.position.x,player.position.z)&&
             !regional.includes(mission.boss));
           const beacon=task?.beacons.find(point=>!lairBeacons.includes(point.id)&&near(point,1.18));
@@ -1075,6 +1116,11 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         player.position.x=Math.max(-70,Math.min(70,player.position.x));player.position.z=Math.max(-70,Math.min(70,player.position.z));
         for(const o of obstacles){const ox=player.position.x-o.x,oz=player.position.z-o.z,d=Math.hypot(ox,oz),min=o.r+0.72;if(d<min&&d>0.001){player.position.x+=ox/d*(min-d);player.position.z+=oz/d*(min-d);}}
       }
+      if(coop){
+        player.position.x=THREE.MathUtils.clamp(player.position.x,275,375);
+        player.position.z=THREE.MathUtils.clamp(player.position.z,-55,39);
+        coop.current.pose={x:player.position.x,y:player.position.y,z:player.position.z,yaw:player.rotation.y,moving};
+      }
       const cz=getZoneAt(player.position.x,player.position.z);
       if(!plaza && cz.id!==G.zoneId){G.zoneId=cz.id;G.visitedZones.add(cz.id);addF(player.position.x,3.4,player.position.z,cz.name,cz.color,false);(scene.fog as THREE.FogExp2).color.setHex(cz.fog);hemi.color.setHex(cz.amb);checkMission();}
       const driving=clsId==='espinhoso' && moving && running && grounded && !boss;
@@ -1156,7 +1202,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         e.parts.legL.rotation.x=sway;e.parts.legR.rotation.x=-sway;
         e.lunge=Math.max(0,e.lunge-dt*3);e.parts.armR.rotation.x=-e.lunge*1.6;
       }
-      if(boss&&boss.active){const b=boss,ud=b.ud||{};const bossStep=now<slowUntil?dt*.24:dt;if(b.flash>0){b.flash=Math.max(0,b.flash-dt*4);}
+      if(!coop&&boss&&boss.active){const b=boss,ud=b.ud||{};const bossStep=now<slowUntil?dt*.24:dt;if(b.flash>0){b.flash=Math.max(0,b.flash-dt*4);}
         const dxp=player.position.x-b.g.position.x,dzp=player.position.z-b.g.position.z,dp=Math.hypot(dxp,dzp)||1;
         b.g.rotation.y=lerpA(b.g.rotation.y,Math.atan2(dxp,dzp),0.05);
         const bspd=(b.phase===2?4.45:3.15)*(b.rematch?1.12:1);if(dp>3.85&&!b.meleeAt){b.g.position.x+=dxp/dp*bspd*bossStep;b.g.position.z+=dzp/dp*bspd*bossStep;}
@@ -1303,7 +1349,14 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         (pin===wildRegion || regionAt(player.position.x,player.position.z)===wildRegion)
         ? {target:wildGuide,icon:'leaf',label:'Fale com a Iara',cue:true}
         : null;
-      const guide=plaza&&!celebrating&&!boss?.active
+      const coopTarget=shared && lairMissions[0].beacons.find(beacon=>!shared.lit.includes(beacon.id));
+      const coopGuide:JourneyGuide|null=shared ? (shared.stage==='won'
+        ? {target:player.position,icon:'trophy',label:'Vitória da dupla!',cue:false,direction:false}
+        : coopTarget
+          ? {target:lavaCrossingTarget(player.position,coopTarget),icon:'flame',label:'Acendam os dois faróis',cue:true,
+            steps:{current:shared.lit.length,total:2}}
+          : {target:lairs[0],icon:'swords',label:'Derrotem o Dragão Mecânico',cue:true}) : null;
+      const guide=shared?coopGuide:plaza&&!celebrating&&!boss?.active
         ? sideGuide ?? wildGuideGoal ?? guideJourney({stage:plazaStage,tower,portRings,pin,lairBeacons,defeated:regional},player.position,plaza.npc)
         : null;
       if (objectiveHalo) {
@@ -1331,7 +1384,8 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
           nearVolcanicCache:cacheAvailable&&!lavaChestOpened&&!boss&&grounded&&near(volcanicCachePoint,2),
           rematch:exploring&&grounded&&!boss?regionalRematchAt(player.position.x,player.position.z,regional):-1,
           guide,guideHeading:guide?getGuideHeading(player.position,guide.target,viewYaw):null,
-          canTalk: grounded && Math.hypot(player.position.x - plaza.npc.x, player.position.z - plaza.npc.z) < 2.7,
+          nearFriends:!coop && grounded && near(friendsTerminalPoint,2.45),
+          canTalk: !coop && grounded && Math.hypot(player.position.x - plaza.npc.x, player.position.z - plaza.npc.z) < 2.7,
         };
       }
       while(floaters.length&&now-floaters[0].born>0.95)floaters.shift();
@@ -1350,7 +1404,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     const onResize=()=>{const w=mount.clientWidth,h=mount.clientHeight;sizeRef.current={w,h};camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);sizeOverlay();};
     window.addEventListener('resize',onResize);
     return()=>{cancelAnimationFrame(raf);checkpoint(true);document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',pause);window.removeEventListener('resize',onResize);if(adventure){scene.remove(adventure.root);adventure.dispose();}renderer.dispose();scene.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose();if((o as THREE.Mesh).geometry)(o as THREE.Mesh).geometry?.dispose?.();if((o as THREE.Mesh).material){const mm=(o as THREE.Mesh).material;(Array.isArray(mm)?mm:[mm]).forEach((x: any)=>{x.map?.dispose?.();x.dispose?.();})}});if(renderer.domElement.parentNode)renderer.domElement.parentNode.removeChild(renderer.domElement);};
-  },[clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,progress,onProgress]);
+  },[clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,progress,onProgress,coop]);
   return <div ref={mountRef} style={{position:'absolute',inset:0}}/>;
 }
 
@@ -1646,13 +1700,22 @@ function SessionDialog({mode,quality,effectsEnabled,onQuality,onSound,onResume,o
   </dialog>;
 }
 
-function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quality)=>void,profile: Profile, clsId: ClassId, onBack: ()=>void, onProgress: (run: SavedRun)=>void}){
+function Game3D({clsId,onBack,profile,onProgress,onQuality,onCoopReward}: {onCoopReward:(room:Room)=>Partial<SavedRun>|null;onQuality:(q:Quality)=>void,profile: Profile, clsId: ClassId, onBack: ()=>void, onProgress: (run: SavedRun)=>void}){
   const progress = useRef<SavedRun>({
     inventory: profile.inventory, equipped: profile.equipped, level: profile.level,
     xp: profile.xp, coins: profile.coins, bossProgress: profile.bossProgress,
     missions:profile.missions, world:profile.world, currentZone:profile.currentZone,
   });
   const inputRef=useRef({sprint:false,panel:null as SessionPanel,readingTower:false,towerAction:null as "guide"|"chest"|null,mapOpen:false,travel:false,pinRequest:null as number|null,cancelGlide:false,mx:0,my:0,lookDX:0,lookDY:0,looking:false,dismissedCelebration:profile.world.stage==="lit",jump:0,interact:false,continueDialogue:false,openVolcanicCache:false,startSideQuest:null as SideQuestId|null,punches:0,skill1:false,skill2:false,inventoryActions:[] as InventoryAction[],rematch:false,summonBoss:false,keys:{} as Record<string,boolean>});
+  const friends=useCoop();
+  const room=friends.room;
+  const playingTogether=!!room && (room.stage==='playing'||room.stage==='won') && !!room.me.robot;
+  const displayRobot=playingTogether?room.me.robot!:clsId;
+  const coopProgress=useRef<SavedRun>(progress.current);
+  if(playingTogether){
+    coopProgress.current={...progress.current,world:{...progress.current.world,stage:'lit',scene:'plaza',
+      plaza:room.me.pos,pin:5,portRings:0,lairBeacons:room.lit}};
+  }
   const hudRef=useRef<any>(null),sizeRef=useRef({w:360,h:640}),overlayRef=useRef<HTMLCanvasElement>(null);
   const[hud,setHud]=useState<any>(null);
   const[panel,setPanel]=useState<SessionPanel>(null);
@@ -1665,7 +1728,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   const [mapOpen,setMapOpen]=useState(false);
   const [towerDialog,setTowerDialog]=useState(false);
   const [guideLine,setGuideLine]=useState<{name:string;line:string;icon:IconName;hasCacheHint?:boolean;sideQuest?:SideQuestId}|null>(null);
-  const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; x:number;z:number;regionalGuide:number;resident:number;rematch:number;nearPortal:number;nearGuide:boolean;nearChest:boolean;nearVolcanicCache:boolean;airborne:boolean;airSpent:boolean;guide:JourneyGuide|null;guideHeading:ReturnType<typeof getGuideHeading>|null; talking: boolean; canTalk: boolean } | undefined : undefined;
+  const plazaHud = plazaMode ? hud?.plaza as { stage: PlazaStage; x:number;z:number;regionalGuide:number;resident:number;rematch:number;nearPortal:number;nearGuide:boolean;nearChest:boolean;nearVolcanicCache:boolean;nearFriends:boolean;airborne:boolean;airSpent:boolean;guide:JourneyGuide|null;guideHeading:ReturnType<typeof getGuideHeading>|null; talking: boolean; canTalk: boolean } | undefined : undefined;
   function changePanel(open:SessionPanel) {
     const input=inputRef.current;
     Object.assign(input,{panel:open,keys:{},mx:0,my:0,lookDX:0,lookDY:0,
@@ -1698,8 +1761,18 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   },[clsId]);
   const dialogue = plazaHud?.stage === 'return' ? lumiLines.return : lumiLines.arrival;
   useEffect(() => () => { if (canNarrate()) window.speechSynthesis.cancel(); }, []);
-  const celebrating = plazaHud?.stage === 'lit' && !celebrationDismissed;
-  const exploring = plazaHud?.stage==='lit' && !celebrating;
+  useEffect(()=>{
+    if(playingTogether&&room?.stage==='won'){
+      const patch=onCoopReward(room);
+      if(patch)progress.current={...progress.current,...patch};
+    }
+  },[playingTogether,room?.stage,room?.id,onCoopReward]);
+  useEffect(()=>{
+    if(playingTogether){inputRef.current.panel=null;setPanel(null);setMapOpen(false);}
+    else if(friends.active){inputRef.current.panel='friends';setPanel('friends');}
+  },[playingTogether,friends.active]);
+  const celebrating = !playingTogether&&plazaHud?.stage === 'lit' && !celebrationDismissed;
+  const exploring = (playingTogether||plazaHud?.stage==='lit') && !!plazaHud && !celebrating;
   const {portals,pin,tower}=profile.world;
   const towerLine=tower.stage==='offer'?quest.offer:tower.stage==='turnIn'||tower.stage==='chest'?quest.turnIn:tower.stage==='done'?quest.done:quest.collect;
   function meetGuide(id:string) {
@@ -1717,11 +1790,11 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
   }
   const from=plazaHud?.nearPortal ?? -1;
   const dest=from===4 || (pin!==from && portals.includes(pin)) ? pin : 4;
-  const canTravel=exploring && from>=0 && dest!==from && portals.includes(dest);
-  const rematchId=plazaHud?.rematch??-1;
+  const canTravel=!playingTogether && exploring && from>=0 && dest!==from && portals.includes(dest);
+  const rematchId=playingTogether?-1:plazaHud?.rematch??-1;
   const canOpenTowerChest=plazaHud?.nearChest&&tower.stage==='chest';
   const resident=trailGuides[plazaHud?.resident??-1];
-  const showResident=resident&&!canTravel&&rematchId<0&&!plazaHud?.nearGuide&&!canOpenTowerChest&&
+  const showResident=!playingTogether&&resident&&!canTravel&&rematchId<0&&!plazaHud?.nearGuide&&!canOpenTowerChest&&
     (plazaHud?.regionalGuide??-1)<0&&!plazaHud?.canTalk&&!plazaHud?.talking&&!hud?.bossActive;
   const currentRegion=exploring?regionAt(plazaHud.x,plazaHud.z):null;
   const regionalBoss=lairs.findIndex(lair=>lair.region===currentRegion);
@@ -1735,15 +1808,16 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     explorationGoal=lairs[regionalBoss].hint;
   }
   const missionIcon = plazaHud?.stage==='cell' ? 'up' : plazaHud?.stage==='lit' ? 'check' : 'speech';
-  const c=CLASSES[clsId];
+  const c=CLASSES[displayRobot];
+  const portalSwap=playingTogether && !!plazaHud && Math.hypot(plazaHud.x-300,plazaHud.z)<=8;
   return(<div className="game-play-screen" onPointerDownCapture={unlockGameAudio} style={{position:'fixed',inset:0,overflow:'hidden',background:'#7bceef'}}>
-    <Scene3D clsId={clsId} inputRef={inputRef} hudRef={hudRef} overlayRef={overlayRef} sizeRef={sizeRef} qualityRef={qualityRef} plazaMode={plazaMode} progress={progress} onProgress={onProgress}/>
+    <Scene3D key={playingTogether?room.id+displayRobot:clsId} clsId={displayRobot} coop={playingTogether?friends.frame:undefined} inputRef={inputRef} hudRef={hudRef} overlayRef={overlayRef} sizeRef={sizeRef} qualityRef={qualityRef} plazaMode={plazaMode} progress={playingTogether?coopProgress:progress} onProgress={onProgress}/>
     <canvas ref={overlayRef} style={{position:'absolute',inset:0,zIndex:2,pointerEvents:'none'}}/>
     {hud?.debugReport&&<output className="game-debug">{hud.debugReport}</output>}
     <div className="game-hud-dock">
     <div className="game-hud-guide" data-map={exploring&&!towerDialog&&!guideLine?true:undefined}>
     {plazaMode ? <div className="plaza-goal">
-      <strong>{exploring?regionNames[regionAt(plazaHud.x,plazaHud.z)]:'Praça do Farol'}</strong>
+      <strong>{playingTogether?'Distrito Vulcânico':exploring?regionNames[regionAt(plazaHud.x,plazaHud.z)]:'Praça do Farol'}</strong>
       <div className="mission-guidance">
         {showHeading&&<span className="mission-direction" aria-hidden="true" data-near={guideHeading.near}>
           {guideHeading.near?<GameIcon name={guide.icon} size={23}/>:
@@ -1757,7 +1831,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
         </span>)}
       </div>}
     </div> : <HUD hud={hud} clsId={clsId}/>}
-    {exploring&&!towerDialog&&!guideLine&&<AdventureMap x={plazaHud.x} z={plazaHud.z} visited={profile.world.explored} pin={pin} open={mapOpen}
+    {!playingTogether&&exploring&&!towerDialog&&!guideLine&&<AdventureMap x={plazaHud.x} z={plazaHud.z} visited={profile.world.explored} pin={pin} open={mapOpen}
       onAlbum={()=>{inputRef.current.mapOpen=false;setMapOpen(false);changePanel('album');}}
       onPin={id=>{inputRef.current.pinRequest=id;}} onOpen={value=>{Object.assign(inputRef.current,{mapOpen:value,keys:{},mx:0,my:0,lookDX:0,lookDY:0,jump:0});setMapOpen(value);}}/>}
     </div>
@@ -1765,10 +1839,22 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     {hud?.bossActive&&<meter className="game-sr-only" aria-label="Vida do chefão" min={0} max={hud.bossMaxHp} value={Math.max(0,hud.bossHp)}/>}
     {(hud?.bossActive||hud?.enemyNearby)&&<div className="regional-health"><GameIcon name="shield" size={18}/>
       <meter aria-label="Vida do robô" min={0} max={hud.maxHp} value={Math.max(0,hud.hp)}/></div>}
-      <button type="button" className="game-toolbar-button game-backpack-trigger" onClick={()=>changePanel('inventory')}
-        aria-haspopup="dialog" aria-label="Inventário"><GameIcon name="backpack" size={32}/></button>
+      {playingTogether && <button type="button" className="game-toolbar-button game-backpack-trigger" aria-label="Abrir sala" onClick={()=>changePanel('friends')}>
+        <GameIcon name="computer" size={28}/>
+      </button>}
+      {!playingTogether&&<button type="button" className="game-toolbar-button game-backpack-trigger" onClick={()=>changePanel('inventory')}
+        aria-haspopup="dialog" aria-label="Inventário"><GameIcon name="backpack" size={32}/></button>}
     </div>
     </div>
+    {coopApi&&!playingTogether&&plazaHud?.nearFriends&&!panel&&!mapOpen&&!towerDialog&&!guideLine&&!plazaHud.talking&&!celebrating&&
+      <button type="button" className="plaza-talk region-interact" aria-label="Abrir Terminal de Amigos" onClick={()=>changePanel('friends')}>
+        <GameIcon name="computer" size={27}/> Terminal de Amigos
+      </button>}
+    {portalSwap&&!panel&&<button type="button" className="plaza-talk region-interact" aria-label="Trocar de robô" onClick={()=>changePanel('friends')}>
+      <GameIcon name="robot" size={26}/> Trocar robô
+    </button>}
+    {playingTogether&&<div className="coop-status" role="status">{friends.error||(!room.peer?.online?'Esperando o outro jogador voltar…':
+      room.stage==='won'?'Vitória da dupla! +120 moedas':'Dupla conectada')}</div>}
     {rematchId>=0&&!mapOpen&&!panel&&!towerDialog&&!guideLine&&!hud?.bossActive&&
       <button type="button" className="plaza-talk rematch-button" onClick={()=>{inputRef.current.rematch=true;}}>
         <GameIcon name="swords" size={23}/> Revanche
@@ -1784,7 +1870,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
         speakGuide(line);
       }}><GameIcon name="speech" size={22}/> Falar com {resident.name}</button>}
     {rematchId<0&&canTravel&&!towerDialog&&!mapOpen&&!panel&&!guideLine&&!plazaHud.nearGuide&&!canOpenTowerChest&&plazaHud.regionalGuide<0&&<button className="plaza-talk" onClick={()=>{inputRef.current.travel=true;speakGuide('Vamos para '+regionNames[dest]);}}><GameIcon name="orbit"/> {regionNames[dest]}</button>}
-    {!mapOpen&&!panel&&!guideLine&&!towerDialog&&!plazaHud?.talking&&!celebrating&&<Controls inputRef={inputRef} hud={hud} clsId={clsId} plazaMode={plazaMode} exploring={exploring}/>}
+    {!mapOpen&&!panel&&!guideLine&&!towerDialog&&!plazaHud?.talking&&!celebrating&&<Controls inputRef={inputRef} hud={hud} clsId={displayRobot} plazaMode={plazaMode} exploring={exploring}/>}
     {exploring&&!mapOpen&&!panel&&!towerDialog&&!guideLine&&plazaHud.nearGuide&&!canOpenTowerChest&&
       <button className="plaza-talk" onClick={openTowerDialog}><GameIcon name="speech" size={22}/> Falar com Tico</button>}
     {exploring&&!mapOpen&&!panel&&!towerDialog&&!guideLine&&plazaHud.nearVolcanicCache&&
@@ -1866,6 +1952,7 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality}: {onQuality:(q:Quali
     </section>}
     {panel==='inventory'&&<InventoryPanel profile={profile}
       onAction={action=>inputRef.current.inventoryActions.push(action)} onClose={()=>changePanel(null)}/>}
+    {panel==='friends'&&<FriendsTerminal room={room} busy={friends.busy} error={friends.error} onAction={friends.send} onClose={()=>changePanel(null)}/>}
     {panel==='album'&&<DiscoveryAlbum world={profile.world} onClose={()=>changePanel(null)}/>}
     {(panel==='pause'||panel==='settings')&&<SessionDialog mode={panel} quality={quality} effectsEnabled={effectsEnabled}
       onQuality={onQuality} onResume={()=>changePanel(null)} onExit={onBack} onSound={()=>{
@@ -1972,6 +2059,16 @@ export default function App(){
     });
   },[]);
   const record = useCallback((patch:Partial<Profile>) => { void savePatch(patch).catch(()=>{}); },[savePatch]);
+  const claimCoopReward=useCallback((room:Room)=>{
+    const current=profileRef.current;
+    if(!current||room.stage!=='won'||!room.reward||current.coopRewards.includes(room.id))return null;
+    const regional=current.bossProgress.regional;
+    const patch={coins:current.coins+room.reward,
+      bossProgress:{defeatedIdx:Math.max(current.bossProgress.defeatedIdx,0),regional:regional.includes(0)?regional:[...regional,0]},
+      world:{...current.world,lairBeacons:[...new Set([...current.world.lairBeacons,...room.lit])]}};
+    record({...patch,coopRewards:[...current.coopRewards,room.id]});
+    return patch;
+  },[record]);
   if(saveError) return <main className="progress-backdrop"><section className="progress-settings" role="alert"><h2>Progresso</h2><p>{saveError}</p>
     {profile&&<details><summary>Resgatar a partida desta sessão</summary><ProgressSettings profile={profile} onSave={savePatch} close={()=>location.reload()}/></details>}
     <button onClick={()=>location.reload()}>Reabrir o jogo</button></section></main>;
@@ -1988,5 +2085,5 @@ export default function App(){
   };
   if(screen==='menu')return <MainMenu profile={profile} onBattle={()=>startJourney(profile.selectedRobot)} onCharacters={()=>setScreen('picker')} onSave={savePatch} onBosses={()=>setScreen('bosses')} onCityMap={()=>setScreen('citymap')} onPowers={()=>setScreen('powers')}/>;
   if(screen==='picker')return <Picker onPick={startJourney} onBack={()=>setScreen('menu')}/>;
-  return <Game3D profile={profile} clsId={clsId!} onProgress={record} onQuality={q=>record({quality:q})} onBack={()=>setScreen('menu')}/>;
+  return <Game3D profile={profile} clsId={clsId!} onProgress={record} onCoopReward={claimCoopReward} onQuality={q=>record({quality:q})} onBack={()=>setScreen('menu')}/>;
 }

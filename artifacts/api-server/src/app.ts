@@ -31,4 +31,7 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);
 
+const publicGame = process.env.COOP_WEB_ROOT;
+if (publicGame) app.use(express.static(publicGame));
+
 export default app;
