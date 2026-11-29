@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type { ClassId } from './profile';
+import type { PatrolSnapshot } from '../../../api-server/src/game/coop-patrols.js';
 import type { BeaconId } from '../data/lair-missions';
 
 export const friendsTerminalPoint = {x:4.6,z:4.4};
@@ -11,8 +12,9 @@ const sessionKey='rdl:friends-room';
 export type Pose = {x:number;y:number;z:number;yaw:number;moving:boolean};
 type Player = {slot:number;approved:boolean;role:'host'|'guest';robot:ClassId|null;online:boolean;pos:Pose;hp:number;rare:boolean;strike:number;warp:number};
 export type Room = {id:string;code:string;expires:number;stage:'waiting'|'choosing'|'playing'|'won';capacity:number;region:number;bossId:number;bossReady:boolean;wins:{id:string;boss:number}[];me:Player;peers:Player[];
-  lit:BeaconId[];boss:number;bossMax:number;warning:{x:number;z:number}|null;reward:number};
-export type CoopFrame = {room:Room|null;pose:Pose|null;hits:('punch'|'power'|'shield')[];recover?:Pose;connected:boolean};
+  patrols?:PatrolSnapshot[];patrolDefeats?:number;lit:BeaconId[];boss:number;bossMax:number;warning:{x:number;z:number}|null;reward:number};
+type Hit = {kind:'punch'|'power'|'shield';targets?:number[];boss?:boolean};
+export type CoopFrame = {room:Room|null;pose:Pose|null;hits:Hit[];recover?:Pose;connected:boolean};
 
 class RoomError extends Error {
   constructor(message:string, readonly status:number){super(message);}
@@ -85,11 +87,11 @@ export function useCoop() {
       if(!token.current||sending.current||manual.current){schedule();return;}
       sending.current=true;
       try{
-        const kind=current.hits.shift();
+        const hit=current.hits.shift();
         const pose=current.pose;
         const recover=current.recover;
         current.recover=undefined;
-        const fields=kind?{action:'hit',kind}:recover?{action:'move',pose:recover,recover:true,warp:current.room?.me.warp}:
+        const fields=hit?{action:'hit',...hit}:recover?{action:'move',pose:recover,recover:true,warp:current.room?.me.warp}:
           pose?{action:'move',pose,warp:current.room?.me.warp}:{action:'poll'};
         const result=await request({...fields,token:token.current});
         if(!stopped&&result.room)publish(result.room);
@@ -109,6 +111,6 @@ export function useCoop() {
   return {room,active,busy,error,frame,send};
 }
 
-export function coopHit(frame:CoopFrame,kind:'punch'|'power'|'shield') {
-  if(frame.connected&&frame.hits.length<2)frame.hits.push(kind);
+export function coopHit(frame:CoopFrame,kind:Hit['kind'],targets?:number[],boss?:boolean) {
+  if(frame.connected&&frame.hits.length<2)frame.hits.push({kind,targets,boss});
 }

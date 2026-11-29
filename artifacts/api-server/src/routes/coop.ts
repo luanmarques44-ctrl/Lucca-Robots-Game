@@ -1,5 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { Router, type Request } from 'express';
+import { portalPoint as portal } from '../game/patrol-points.js';
+import { advancePatrols, createPatrols, hitPatrols, visiblePatrols } from '../game/coop-patrols.js';
 
 const router = Router();
 const common = ['espinhoso','martelaca','lancaChamas','cabecaDura'];
@@ -11,9 +13,6 @@ const bosses = [
   {region:1,x:37,z:-325,hp:2330,beacons:[]},
   {region:2,x:339,z:-327,hp:2770,beacons:[]},
 ];
-function portal(region:number) {
-  return {x:region===4?5:(region%3-1)*300,z:(Math.floor(region/3)-1)*300};
-}
 function canFight(room:Room) {
   return room.stage==='playing' && !!bosses[room.bossId] &&
     bosses[room.bossId].beacons.every(beacon=>room.lit.includes(beacon.id));
@@ -24,7 +23,7 @@ const capacity = 4;
 type Position = {x:number;y:number;z:number;yaw:number;moving:boolean};
 type Player = {token:string;slot:number;approved:boolean;role:'host'|'guest';robot:string|null;rare:boolean;seen:number;pos:Position;
   hp:number;hitAt:number;powerAt:number;shieldUntil:number;strike:number;warp:number;unlockAt:number};
-type Room = {id:string;code:string;expires:number;activity:number;host:Player;guests:Player[];region:number;bossId:number;bossMax:number;wins:{id:string;boss:number}[];
+type Room = {patrols:ReturnType<typeof createPatrols>;patrolDefeats:number;patrolTick:number;id:string;code:string;expires:number;activity:number;host:Player;guests:Player[];region:number;bossId:number;bossMax:number;wins:{id:string;boss:number}[];
   stage:'waiting'|'choosing'|'playing'|'won';lit:string[];boss:number;attackAt:number;warning?:{x:number;z:number;until:number};changedPhaseAt:number};
 const rooms = new Map<string,Room>();
 const byToken = new Map<string,Room>();
@@ -51,6 +50,7 @@ function spawn(slot:number,region=5):Position {
 }
 function startRegion(room:Room,region:number,now:number) {
   room.region=region;
+  room.patrolTick=now;
   room.bossId=bosses.findIndex(boss=>boss.region===region);
   room.bossMax=2*Math.round((bosses[room.bossId]?.hp??0)*(1+(members(room).length-2)*.35)/2);
   room.boss=room.bossMax;
@@ -76,20 +76,31 @@ function state(room:Room,self:Player,now:number) {
     strike:p.strike,warp:p.warp,rare:p.rare});
   const peers=members(room).filter(p=>p!==self&&(self.role==='host'||p.approved)).map(view);
   const stage=self.approved?room.stage:'waiting';
-  return {id:room.id,code:room.code,expires:room.expires,capacity,stage,region:room.region,bossId:room.bossId,bossReady:canFight(room),wins:room.wins,me:view(self),peers,peer:peers[0]??null,
+  return {id:room.id,code:room.code,expires:room.expires,capacity,stage,region:room.region,bossId:room.bossId,bossReady:canFight(room),wins:room.wins,patrols:self.approved&&!inLobby(room)?visiblePatrols(room.patrols,self.pos):[],patrolDefeats:room.patrolDefeats,me:view(self),peers,peer:peers[0]??null,
     lit:room.lit,boss:room.boss,bossMax:room.bossMax,warning:room.warning?{x:room.warning.x,z:room.warning.z}:null,reward:room.stage==='won'?120:0};
 }
 function near(position:Position,target:{x:number;z:number},distance:number) {
   return Math.hypot(position.x-target.x,position.z-target.z)<=distance;
 }
+function damagePlayer(room:Room,p:Player,amount:number) {
+  p.hp-=amount;
+  if(p.hp<=0){p.hp=100;p.pos=spawn(p.slot,room.region);p.warp++;}
+}
 function advance(room:Room,now:number) {
+  if(!inLobby(room)&&now-room.patrolTick>=50){
+    const party=members(room);
+    advancePatrols(room.patrols,party,now,Math.min(.25,(now-room.patrolTick)/1000),(slot,amount)=>{
+      const player=party.find(p=>p.slot===slot);
+      if(player)damagePlayer(room,player,amount);
+    });
+    room.patrolTick=now;
+  }
   if (!canFight(room)) return;
   const boss=bosses[room.bossId];
   const party=members(room);
   if(room.warning && now>=room.warning.until){
     for (const p of party) if(now-p.seen<4000&&p.shieldUntil<=now&&p.pos.y<1.6&&near(p.pos,room.warning,3.3)){
-      p.hp-=room.boss<=room.bossMax/2?35:25;
-      if(p.hp<=0){p.hp=100;p.pos=spawn(p.slot,room.region);p.warp++;}
+      damagePlayer(room,p,room.boss<=room.bossMax/2?35:25);
     }
     room.warning=undefined;
   }
@@ -128,7 +139,7 @@ router.post('/coop',(req,res)=>{
       do{code=String(randomInt(0,1_000_000)).padStart(6,'0');}while(rooms.has(code));
       const host=player(0,now);
       const room:Room={id:randomUUID(),code,expires:now+inviteLifetime,activity:now,host,guests:[],region:5,bossId:0,wins:[],stage:'waiting',lit:[],
-        bossMax:bosses[0].hp,boss:bosses[0].hp,attackAt:0,changedPhaseAt:0};
+        patrols:[],patrolDefeats:0,patrolTick:now,bossMax:bosses[0].hp,boss:bosses[0].hp,attackAt:0,changedPhaseAt:0};
       rooms.set(code,room);byToken.set(host.token,room);
       res.json({token:host.token,room:state(room,host,now)});
       return;
@@ -187,6 +198,7 @@ router.post('/coop',(req,res)=>{
     if(p.role!=='host'||!inLobby(room)||party.length<2||party.some(member=>!member.approved||!member.robot||now-member.seen>=4000)){
       fail(409,'Todos precisam estar conectados e escolher seus robôs.');return;
     }
+    room.patrols=createPatrols(party.length);
     startRegion(room,5,now);
   }else if(action==='travel'){
     if(p.role!=='host'||inLobby(room)||!Number.isInteger(body.region)||body.region<0||body.region>8){
@@ -198,29 +210,31 @@ router.post('/coop',(req,res)=>{
   }else if(action==='hit'){
     if(body.kind==='shield'&&p.robot!=='cabecaDura'){fail(400,'Este robô não tem escudo.');return;}
     if(!['punch','power','shield'].includes(body.kind)){fail(400,'Golpe inválido.');return;}
-    if(canFight(room)&&now>=room.changedPhaseAt+900){
-      const boss=bosses[room.bossId];
-      const power=body.kind==='power';
-      const shield=body.kind==='shield'&&p.robot==='cabecaDura';
-      if((power||shield)&&now>=p.powerAt){
-        if(shield){p.shieldUntil=now+2700;p.powerAt=now+4800;p.strike++;}
-        else if(near(p.pos,boss,9)&&p.pos.y<3.8){p.powerAt=now+4200;p.strike++;}
-        else {res.json({room:state(room,p,now)});return;}
-      }else if(power||shield||now<p.hitAt||!near(p.pos,boss,5.1)||p.pos.y>=2.55){
-        res.json({room:state(room,p,now)});return;
-      }
-      if(!shield){
-        p.hitAt=now+310;
-        if(!power) p.strike++;
-        const before=room.boss;
-        room.boss=Math.max(0,before-(power?58:24));
-        if(before>room.bossMax/2&&room.boss<=room.bossMax/2){
-          room.boss=room.bossMax/2;room.changedPhaseAt=now;room.warning=undefined;room.attackAt=now+1600;
+    if(!inLobby(room)){
+      const power=body.kind==='power', shield=body.kind==='shield';
+      if(shield&&now>=p.powerAt){
+        p.shieldUntil=now+2700;p.powerAt=now+4800;p.strike++;
+      }else if(!shield&&now>=(power?p.powerAt:p.hitAt)){
+        const boss=bosses[room.bossId];
+        const hitBoss=body.boss!==false&&canFight(room)&&now>=room.changedPhaseAt+900&&
+          near(p.pos,boss,power?9:5.1)&&p.pos.y<(power?3.8:2.55);
+        const defeats=hitPatrols(room.patrols,p,body.targets,power,now);
+        if(hitBoss||defeats!==null){
+          p.strike++;p.hitAt=now+310;
+          if(power)p.powerAt=now+4200;
+          room.patrolDefeats+=defeats??0;
         }
-        if(room.boss===0){
-          room.stage='won';room.warning=undefined;
-          if(!room.wins.some(win=>win.boss===room.bossId)){
-            room.wins.push({id:room.bossId===0?room.id:randomUUID(),boss:room.bossId});
+        if(hitBoss){
+          const before=room.boss;
+          room.boss=Math.max(0,before-(power?58:24));
+          if(before>room.bossMax/2&&room.boss<=room.bossMax/2){
+            room.boss=room.bossMax/2;room.changedPhaseAt=now;room.warning=undefined;room.attackAt=now+1600;
+          }
+          if(room.boss===0){
+            room.stage='won';room.warning=undefined;
+            if(!room.wins.some(win=>win.boss===room.bossId)){
+              room.wins.push({id:room.bossId===0?room.id:randomUUID(),boss:room.bossId});
+            }
           }
         }
       }

@@ -4,6 +4,8 @@ A expedição cooperativa usa a praça como entrada e começa no Distrito Vulcâ
 
 Cada jogador tem câmera e controles próprios. Os nove distritos podem ser explorados a pé. No mapa, o anfitrião pode marcar um distrito e tocar em **Viajar em grupo** para levar todos ao portal de chegada. Os portais permitem trocar de robô fora do combate. O grupo compartilha os dois faróis do Dragão e os três cristais do Titã. A primeira vitória em cada um dos cinco chefões da sala dá a insígnia correspondente e 120 moedas para cada participante.
 
+Todos os distritos têm patrulhas inimigas. Os jogadores da mesma sala veem os mesmos inimigos, podem somar seus golpes e acumulam um placar de patrulhas derrotadas. As patrulhas derrotadas retornam após um intervalo quando os jogadores se afastam.
+
 O jogo mantém a posição e a história da aventura solo no perfil. O navegador pode retomar uma sala ainda ativa na mesma aba. O servidor de salas usa memória, então uma reinicialização encerra as salas abertas.
 
 ## Servir o cooperativo

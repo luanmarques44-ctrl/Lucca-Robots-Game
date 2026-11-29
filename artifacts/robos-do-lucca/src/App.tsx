@@ -1,3 +1,4 @@
+import {patrolColors as eCols,patrolPoints,type PatrolPoint as Patrol} from '../../api-server/src/game/patrol-points.js';
 import {FriendsTerminal} from './components/FriendsTerminal';
 import {coopApi,coopHit,friendsTerminalPoint,useCoop,type CoopFrame,type Room} from './lib/coop';
 import {makeFriendsTerminal,makePartners} from './lib/coop-scene';
@@ -362,28 +363,14 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
     let lavaBank=nearestLavaBank(restored.x), nextLavaSound=0;
     if (!plaza && obstacles.some(o=>Math.hypot(player.position.x-o.x,player.position.z-o.z)<o.r+0.72)) player.position.set(0,0,14);
     player.rotation.y=coopStart?.me.pos.yaw??Math.PI;scene.add(player);
-    const eCols=[0xaa5533,0x6644aa,0xaa4422,0x44aa66,0x8866aa,0xcc4422,0x4488cc];
-    type Patrol = {x:number; z:number; tint:number; guard?:boolean};
     type Enemy = {
       g:THREE.Group; bodyMat:THREE.MeshPhongMaterial; parts:{legL:THREE.Object3D;legR:THREE.Object3D;armR:THREE.Object3D};
-      home?:Patrol; windup:number; hp:number; maxHp:number; alive:boolean; lastAtk:number; flash:number;
+      networkId?:number;networkStrike?:number;home?:Patrol; windup:number; hp:number; maxHp:number; alive:boolean; lastAtk:number; flash:number;
       wt:number; wa:number; animT:number; lunge:number; defeats:number; zen:number; respawnAt:number; slowUntil:number;
     };
     const enemies: Enemy[] = [];
-    const patrols: Patrol[] = [
-      {x:11,z:-51,tint:eCols[2]}, {x:27,z:-64,tint:eCols[0],guard:true},
-      {x:-21,z:-103,tint:eCols[0]}, {x:25,z:-141,tint:eCols[1],guard:true},
-      {x:-12,z:-213,tint:eCols[6]}, {x:10,z:-262,tint:eCols[1]},
-    ];
-    for (let sector=0;sector<9;sector++) {
-      if (sector===4) continue;
-      const {x,z}=portalPoint(sector);
-      patrols.push(
-        {x:x+18,z:z+14,tint:eCols[sector%eCols.length]},
-        {x:x-20,z:z-19,tint:eCols[(sector+3)%eCols.length]},
-        {x:x-29,z:z+23,tint:eCols[(sector+4)%eCols.length],guard:true},
-      );
-    }
+    const patrols = patrolPoints.filter(patrol=>!patrol.coopOnly);
+    const networkEnemies = new Map<number,Enemy>();
     const spawnedPatrols = new Set<Patrol>();
     const activeEnemy = (enemy: Enemy) => enemy.alive && enemy.g.visible;
     function arenaPoint(clearance:number) {
@@ -392,7 +379,7 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       while (Math.hypot(x-player.position.x,z-player.position.z)<clearance);
       return {x,z};
     }
-    function spawnEnemy(home?:Patrol) {
+    function spawnEnemy(home?:Patrol,networkId?:number) {
       const {x,z}=home ?? arenaPoint(16);
       const model=buildSimpleEnemy(home?.tint ?? eCols[Math.floor(Math.random()*eCols.length)]);
       model.scale.setScalar(home?.guard?1.15:.92);
@@ -400,8 +387,10 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       model.rotation.y=Math.random()*Math.PI*2;
       scene.add(model);
       const hp=home ? patrolStats(G.level,!!home.guard).hp : 65;
-      enemies.push({g:model,home,hp,maxHp:hp,alive:true,lastAtk:0,windup:0,flash:0,wt:0,wa:0,animT:0,
-        bodyMat:model.userData.bodyMat,parts:model.userData.parts,lunge:0,defeats:0,zen:home?.guard?30:20,respawnAt:0,slowUntil:0});
+      const enemy:Enemy={g:model,home,networkId,hp,maxHp:hp,alive:true,lastAtk:0,windup:0,flash:0,wt:0,wa:0,animT:0,
+        bodyMat:model.userData.bodyMat,parts:model.userData.parts,lunge:0,defeats:0,zen:home?.guard?30:20,respawnAt:0,slowUntil:0};
+      enemies.push(enemy);
+      return enemy;
     }
     if (!plaza) for(let i=0;i<8;i++) spawnEnemy();
     let boss: any=null;const bProj: any[]=[];let teleT=-1,teleX=0,teleZ=0;
@@ -609,7 +598,28 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       spawnLoot(e.g.position.x,e.g.position.z,G.level,!!e.home);
       checkMission();
     }
-    function doBasic(){if(coop&&boss?.active)coopHit(coop.current,'punch');playGameSound('swing',.62,punchSide===1?.96:1.08);punchSide *= -1; punchAnimation = 0.22;const f=pFwd();for(const e of enemies){if(!activeEnemy(e)||Math.abs(player.position.y-e.g.position.y)>2.1)continue;const dx=e.g.position.x-player.position.x,dz=e.g.position.z-player.position.z,d=Math.hypot(dx,dz);if(d<3.1){const dot=(dx/d)*f.x+(dz/d)*f.z;if(dot>0.15||d<1.6){const at=G.atk+(G.equipped.arma?.atk||0);hitEnemy(e,Math.round(at*(0.88+Math.random()*0.3)));}}}if(boss&&boss.active){const dx=boss.g.position.x-player.position.x,dz=boss.g.position.z-player.position.z,d=Math.hypot(dx,dz);if(d<5&&Math.abs(player.position.y-boss.g.position.y)<2.5){const at=G.atk+(G.equipped.arma?.atk||0);hitBoss(Math.round(at*(0.88+Math.random()*0.3)));}}}
+    function doBasic(){
+      playGameSound('swing',.62,punchSide===1?.96:1.08);
+      punchSide *= -1;
+      punchAnimation = 0.22;
+      const forward=pFwd(), targets:number[]=[];
+      for(const enemy of enemies){
+        if(!activeEnemy(enemy)||Math.abs(player.position.y-enemy.g.position.y)>2.1)continue;
+        const dx=enemy.g.position.x-player.position.x,dz=enemy.g.position.z-player.position.z;
+        const distance=Math.hypot(dx,dz);
+        if(distance>=3.1||(distance>=1.6&&(dx*forward.x+dz*forward.z)/distance<=.15))continue;
+        if(enemy.networkId!==undefined)targets.push(enemy.networkId);
+        else hitEnemy(enemy,Math.round((G.atk+(G.equipped.arma?.atk||0))*(.88+Math.random()*.3)));
+      }
+      const bossPosition=boss?.g.position;
+      const hitBossInRange=!!boss?.active&&Math.hypot(player.position.x-bossPosition.x,player.position.z-bossPosition.z)<5&&
+        Math.abs(player.position.y-bossPosition.y)<2.5;
+      if(coop){
+        if(hitBossInRange||targets.length)coopHit(coop.current,'punch',targets,hitBossInRange);
+      }else if(hitBossInRange){
+        hitBoss(Math.round((G.atk+(G.equipped.arma?.atk||0))*(.88+Math.random()*.3)));
+      }
+    }
     function activateShield(){
       if(cds.s1>0 || G.mp<hardheadShield.energy)return;
       G.mp-=hardheadShield.energy;
@@ -644,17 +654,23 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
         dashVector.set(forward.x,forward.z);
       }
       let visualReach=attack.reach;
-      if(boss?.active&&Math.abs(pos.y-boss.g.position.y)<3.8&&inRange(boss.g.position)){
+      const hitBossInRange=!!boss?.active&&Math.abs(pos.y-boss.g.position.y)<3.8&&inRange(boss.g.position);
+      const targets:number[]=[];
+      if(hitBossInRange){
         if(attack.shape==='orb')visualReach=Math.hypot(boss.g.position.x-pos.x,boss.g.position.z-pos.z);
         if(attack.slow)slowUntil=clock.elapsedTime+attack.slow;
-        if(coop)coopHit(coop.current,'power');else hitBoss(damage);
+        if(!coop)hitBoss(damage);
       }
       for(const enemy of enemies){
         if(activeEnemy(enemy)&&Math.abs(pos.y-enemy.g.position.y)<3.5&&inRange(enemy.g.position)){
-          if(attack.slow)enemy.slowUntil=clock.elapsedTime+attack.slow;
-          hitEnemy(enemy,damage);
+          if(enemy.networkId!==undefined)targets.push(enemy.networkId);
+          else{
+            if(attack.slow)enemy.slowUntil=clock.elapsedTime+attack.slow;
+            hitEnemy(enemy,damage);
+          }
         }
       }
+      if(coop&&(hitBossInRange||targets.length))coopHit(coop.current,'power',targets,hitBossInRange);
       playPowerSound(attack.shape);
       powerFx.start(attack,pos,heading,visualReach);
     }
@@ -745,7 +761,43 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       const now=clock.elapsedTime,keys=inp.keys;
       const shared=coop?.current.room;
       if (shared) {
+        if(shared.me.hp<G.hp)playGameSound('hurt',.75);
         G.hp=shared.me.hp;G.maxHp=100;
+        for(const enemy of networkEnemies.values())enemy.g.visible=false;
+        for(const npc of shared.patrols??[]){
+          const home=patrolPoints[npc.id];
+          if(!home)continue;
+          let enemy=networkEnemies.get(npc.id);
+          if(!enemy){
+            enemy=spawnEnemy(home,npc.id);
+            enemy.hp=npc.hp;enemy.networkStrike=npc.strike;
+            networkEnemies.set(npc.id,enemy);
+          }
+          const pos=enemy.g.position;
+          if(!enemy.alive||Math.hypot(pos.x-npc.x,pos.z-npc.z)>8)pos.set(npc.x,0,npc.z);
+          const ease=1-Math.exp(-13*dt);
+          pos.x+=(npc.x-pos.x)*ease;
+          pos.z+=(npc.z-pos.z)*ease;
+          pos.y=walkingHeight(pos.x,pos.z);
+          enemy.g.rotation.y=lerpA(enemy.g.rotation.y,npc.yaw,ease);
+          if(npc.hp<enemy.hp&&near(pos,26)){
+            addF(pos.x,pos.y+2.9,pos.z,npc.hp?String(enemy.hp-npc.hp):'Patrulha derrotada!','#ffdf87',!npc.hp);
+            playGameSound(npc.hp?'strike':'success',.65);
+            if(!npc.hp&&near(pos,15))G.mp=Math.min(G.maxMp,G.mp+20);
+            enemy.flash=1;
+          }
+          if(enemy.networkStrike!==npc.strike)enemy.lunge=1;
+          enemy.networkStrike=npc.strike;
+          enemy.flash=Math.max(0,enemy.flash-dt*4);
+          enemy.lunge=Math.max(0,enemy.lunge-dt*3);
+          enemy.bodyMat.emissiveIntensity=npc.windup?.55:enemy.flash*.9;
+          enemy.animT+=npc.walking?dt:0;
+          const sway=npc.walking?Math.sin(enemy.animT*10)*.48:0;
+          enemy.parts.legL.rotation.x=sway;enemy.parts.legR.rotation.x=-sway;
+          enemy.parts.armR.rotation.x=-enemy.lunge*1.6;
+          enemy.hp=npc.hp;enemy.maxHp=npc.maxHp;
+          enemy.alive=npc.hp>0;enemy.g.visible=enemy.alive;
+        }
         const connected=coop!.current.connected;
         if (lastWarp!==shared.me.warp || (connected&&!hadConnection)) {
           lastWarp=shared.me.warp;
@@ -1138,6 +1190,10 @@ function Scene3D({clsId,inputRef,hudRef,overlayRef,sizeRef,qualityRef,plazaMode,
       let enemyNearby = false;
       for (const e of enemies) {
         const p = e.g.position;
+        if(e.networkId!==undefined){
+          enemyNearby ||= activeEnemy(e)&&near(p,13);
+          continue;
+        }
         const homeDistance = e.home ? Math.hypot(player.position.x-e.home.x,player.position.z-e.home.z) : 0;
         e.g.visible = e.alive && homeDistance < 62;
         if (homeDistance >= 62) continue;
@@ -1876,7 +1932,8 @@ function Game3D({clsId,onBack,profile,onProgress,onQuality,onCoopReward}: {onCoo
       <GameIcon name="robot" size={26}/> Trocar robô
     </button>}
     {playingTogether&&<div className="coop-status" role="status">{friends.error||(room.peers.some(peer=>!peer.online)?'Esperando alguém voltar…':
-      room.stage==='won'?'Vitória do grupo!':'Grupo conectado')}</div>}
+      room.stage==='won'?'Vitória do grupo!':room.patrolDefeats?
+        'Patrulhas derrotadas: '+room.patrolDefeats:'Grupo conectado')}</div>}
     {rematchId>=0&&!mapOpen&&!panel&&!towerDialog&&!guideLine&&!hud?.bossActive&&
       <button type="button" className="plaza-talk rematch-button" onClick={()=>{inputRef.current.rematch=true;}}>
         <GameIcon name="swords" size={23}/> Revanche
